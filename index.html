@@ -506,7 +506,7 @@ async function lock() { closeCal?.(); $('invModal').classList.add('hidden'); loa
 $('logout').onclick = () => { closeMenu(); lock(); };
 
 let lastActive = 0, idleTimer;
-const loggedIn = () => $('login').classList.contains('hidden');
+const loggedIn = () => $('login').classList.contains('hidden') && $('signup').classList.contains('hidden');
 function touch() {
   const now = Date.now(); lastActive = now;
   try { if (loggedIn() && now - +(store?.getItem(LAST_KEY) || 0) > 5000) store?.setItem(LAST_KEY, String(now)); } catch {}
@@ -937,7 +937,7 @@ async function loadInvites() {
     el('td', {}, el('b', { style: 'font-family:ui-monospace,monospace;letter-spacing:.06em' }, i.code), i.note ? el('div', { class: 'muted small' }, i.note) : null),
     el('td', { class: 'small' }, i.used_at ? el('span', { class: 'tag' }, 'Used') : el('span', { class: 'tag ph' }, 'Not used yet')),
     el('td', { class: 'r' }, i.used_at ? null : el('button', { class: 'ghost', style: 'padding:5px 10px;font-size:13px', onclick: async () => {
-      const text = 'Your invite code for my budget site: ' + i.code + '\n' + location.origin + location.pathname;
+      const text = 'You\'re invited to my budget site. Open this link to create your account (your invite code ' + i.code + ' is already filled in):\n' + location.origin + location.pathname + '?invite=' + encodeURIComponent(i.code) + '\n\nNo need to sign up anywhere else.';
       try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Code: ' + i.code); }
     } }, 'Copy'), i.used_at ? null : el('button', { class: 'link', 'aria-label': 'Delete code', onclick: async () => {
       if (!confirm('Delete code ' + i.code + '?')) return;
@@ -1258,6 +1258,8 @@ $('prevM').onclick = () => setMonth(-1);
 $('nextM').onclick = () => setMonth(1);
 $('logDate').value = ymd(new Date());
 async function start() {
+  const inv = new URLSearchParams(location.search).get('invite');
+  if (inv) { history.replaceState(null, '', location.pathname); $('sCode').value = inv.trim().toUpperCase().slice(0, 12); $('signupErr').textContent = ''; show('signup'); $('sUser').focus(); return; }
   let last = 0; try { last = +(store?.getItem(LAST_KEY) || 0); } catch {}
   const { data } = await sb.auth.getSession();
   if (data.session && last && Date.now() - last < IDLE_MS) {
