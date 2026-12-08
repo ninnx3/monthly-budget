@@ -216,7 +216,7 @@ td.r{text-align:right;white-space:nowrap}
         <div class="full"><label>Note</label><input id="logNote" placeholder="optional"></div>
         <div class="full"><button type="submit" style="width:100%">Add</button></div>
       </form>
-      <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Income: log what you actually received. Must-pays: log extras, like a Sanitas appointment.</p>
+      <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Supermarket shops go on Supermarket, which comes out of the 150 € you set aside. Income: log what you actually received. Must-pays: log extras, like a Sanitas appointment.</p>
       <table id="logTable"></table>
       <div id="spendCal" class="hidden">
         <p id="spendHint" style="margin:14px 0 4px"></p>
@@ -414,6 +414,7 @@ document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addItem(b
 const logged = id => entries.filter(e => e.item_id === id).reduce((s, e) => s + num(e.amount), 0);
 const hasLog = id => entries.some(e => e.item_id === id);
 function incomeValue(it) { return hasLog(it.id) ? logged(it.id) : num(it.amount); }
+const mustExtra = i => i.tracks_budget ? Math.max(0, logged(i.id) - num(i.amount)) : logged(i.id);
 function totals() {
   const by = k => items.filter(i => i.kind === k);
   const salaryInc = by('income').filter(i => i.source === 'salary');
@@ -421,7 +422,7 @@ function totals() {
   const salaryIn = salaryInc.reduce((s, i) => s + incomeValue(i), 0);
   const gigsIn = gigInc.reduce((s, i) => s + incomeValue(i), 0);
   const musts = by('must').reduce((s, i) => s + num(i.amount), 0);
-  const extras = by('must').reduce((s, i) => s + logged(i.id), 0);
+  const extras = by('must').reduce((s, i) => s + mustExtra(i), 0);
   const savings = by('saving').reduce((s, i) => s + num(i.amount), 0);
   const pocketsPlan = by('pocket').reduce((s, i) => s + num(i.amount), 0);
   const pocketsSpent = by('pocket').reduce((s, i) => s + logged(i.id), 0);
@@ -492,7 +493,16 @@ function renderList(kind) {
       meta.push(sel, el('button', { class: 'ghost', style: 'padding:3px 10px;font-size:12px', onclick: () => openCal(it) }, 'Calendar & hours'));
       if (hasLog(it.id)) meta.push(el('span', {}, 'Received this month: ' + eur(logged(it.id))));
     }
-    if (kind === 'must' && hasLog(it.id)) meta.push(el('span', {}, '+ ' + eur(logged(it.id)) + ' extra this month'));
+    if (kind === 'must' && it.tracks_budget) {
+      const spent = logged(it.id), plan = num(it.amount), pct = plan ? Math.min(100, spent / plan * 100) : (spent ? 100 : 0);
+      meta.push(el('span', {}, eur(spent) + ' spent'), el('div', { class: 'bar' + (spent > plan ? ' over' : '') }, el('i', { style: 'width:' + pct + '%' })),
+        el('span', { style: spent > plan ? 'color:var(--bad);font-weight:600' : '' }, spent > plan ? eur(spent - plan) + ' over' : eur(plan - spent) + ' left'));
+    } else if (kind === 'must' && hasLog(it.id)) meta.push(el('span', {}, '+ ' + eur(logged(it.id)) + ' extra this month'));
+    if (kind === 'must') {
+      const cb = el('input', { type: 'checkbox', style: 'width:auto;margin:0 4px 0 0' }); cb.checked = !!it.tracks_budget;
+      cb.onchange = async () => { await saveItem(it, { tracks_budget: cb.checked }); renderAll(); };
+      meta.push(el('label', { class: 'small', style: 'display:flex;align-items:center;cursor:pointer', title: 'Log purchases against this amount instead of as extras' }, cb, 'Track spending'));
+    }
     if (kind === 'pocket') {
       const spent = logged(it.id), plan = num(it.amount), pct = plan ? Math.min(100, spent / plan * 100) : (spent ? 100 : 0);
       const bar = el('div', { class: 'bar' + (spent > plan ? ' over' : '') }, el('i', { style: 'width:' + pct + '%' }));
@@ -510,9 +520,9 @@ function renderList(kind) {
 
 function renderLog() {
   const sel = $('logItem'), prev = sel.value;
-  const groups = [['Spending', ['pocket', 'lend']], ['Money received', ['income', 'repay']], ['Extra on a must-pay', ['must']], ['Savings', ['saving']]];
+  const groups = [['Spending', ['tracked', 'pocket', 'lend']], ['Money received', ['income', 'repay']], ['Extra on a must-pay', ['must']], ['Savings', ['saving']]];
   sel.replaceChildren(...groups.map(([label, kinds]) => {
-    const g = el('optgroup', { label }); kinds.forEach(k => items.filter(i => i.kind === k).forEach(i => g.append(el('option', { value: i.id }, i.name)))); return g;
+    const g = el('optgroup', { label }); kinds.forEach(k => items.filter(i => k === 'tracked' ? i.kind === 'must' && i.tracks_budget : k === 'must' ? i.kind === 'must' && !i.tracks_budget : i.kind === k).forEach(i => g.append(el('option', { value: i.id }, i.name)))); return g;
   }));
   if (prev && items.some(i => i.id === prev)) sel.value = prev;
   syncPerson();
@@ -529,9 +539,9 @@ function renderLog() {
 
 function renderBreakdown() {
   const mode = $('bdMode').value;
-  let rows = items.filter(i => i.kind === 'pocket').map(i => ({ name: i.name, v: logged(i.id), budget: num(i.amount) }));
+  let rows = items.filter(i => i.kind === 'pocket' || (i.kind === 'must' && i.tracks_budget)).map(i => ({ name: i.name, v: logged(i.id), budget: num(i.amount) }));
   if (mode === 'all') {
-    rows = rows.concat(items.filter(i => i.kind === 'must').map(i => ({ name: i.name, v: num(i.amount) + logged(i.id) })),
+    rows = rows.filter(r => !items.some(i => i.kind === 'must' && i.tracks_budget && i.name === r.name)).concat(items.filter(i => i.kind === 'must').map(i => ({ name: i.name, v: num(i.amount) + mustExtra(i) })),
       items.filter(i => i.kind === 'saving').map(i => ({ name: i.name + ' (saved)', v: num(i.amount) })),
       items.filter(i => i.kind === 'lend').map(i => ({ name: 'Lent out', v: logged(i.id) })));
   }
@@ -709,7 +719,7 @@ function setView(v) {
   if (v === 'cal') renderSpendCal();
 }
 $('vList').onclick = () => setView('list'); $('vCal').onclick = () => setView('cal');
-function spendEntries() { const ids = new Set(items.filter(i => i.kind === 'pocket').map(i => i.id)); return entries.filter(e => ids.has(e.item_id)); }
+function spendEntries() { const ids = new Set(items.filter(i => i.kind === 'pocket' || (i.kind === 'must' && i.tracks_budget)).map(i => i.id)); return entries.filter(e => ids.has(e.item_id)); }
 function renderSpendCal() {
   const sp = spendEntries(), byDay = {};
   for (const e of sp) byDay[e.spent_on] = (byDay[e.spent_on] || 0) + num(e.amount);
