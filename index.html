@@ -117,12 +117,55 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .section .head{gap:6px 12px;flex-wrap:wrap}
 #logTable td:first-child,#spendDay td:first-child{white-space:nowrap}
 @media (max-width:640px){input,select{font-size:16px}.item{grid-template-columns:minmax(0,1fr) 104px auto}}
-.ins h2{margin-bottom:10px}.ins p{margin:0 0 10px;max-width:72ch}
-.ins mark{background:var(--oj);color:var(--charcoal);border-radius:5px;padding:0 5px;font-weight:700}
-.ins .bad{color:var(--bad);font-weight:600;background:none;padding:0}
-.ins ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.ins li{background:var(--bg);border-radius:10px;padding:10px 12px;border-left:4px solid var(--c1)}
-.ins h3{font-size:15px;margin:14px 0 4px}
+/* monthly insights */
+.mi{margin-top:28px;font-variant-numeric:tabular-nums}
+.mi .mh h2{font-size:clamp(24px,4vw,32px);text-transform:none;letter-spacing:0;color:var(--ink);margin:0}
+.mi .mh p{margin:2px 0 16px;color:var(--muted)}
+.mi .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.mi .full{grid-column:1/-1}
+@media (max-width:720px){.mi .grid{grid-template-columns:minmax(0,1fr);gap:12px}}
+.mi .c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+@media (max-width:600px){.mi .c{padding:16px}}
+.mi h3{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 12px}
+.mi h3 svg,.mi .ic svg{flex:none}
+.mi .lbl{font-size:13px;color:var(--muted)}
+.mi .fig1{font-size:clamp(24px,5vw,30px);font-weight:700;line-height:1.15}
+.mi .banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-left:4px solid var(--st);padding:16px 20px}
+.mi .banner .bt{font-size:18px;font-weight:700;flex:1 1 220px;display:flex;align-items:center;gap:10px}
+.mi .banner .bd2{flex:1 1 220px;border-left:1px solid var(--line);padding-left:16px}
+@media (max-width:600px){.mi .banner .bd2{border-left:0;padding-left:34px}.mi .pair{gap:10px 20px}.mi .c .pair>div+div{border-left:0;padding-left:0}}
+.mi .pair{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
+.mi .pair>div+div{border-left:1px solid var(--line);padding-left:20px}
+.mi .hb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:13px}
+.mi .trk{height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.mi .trk i{display:block;height:100%;border-radius:99px}
+.mi .callout{margin-top:12px;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:600}
+.mi .callout.bad{background:color-mix(in srgb,var(--c2) 18%,transparent);color:var(--bad)}
+.mi .callout.ok{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--accent)}
+.mi details{margin-top:10px;font-size:13px;color:var(--muted)}.mi details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}.mi details summary::before{content:'▸'}.mi details[open] summary::before{content:'▾'}.mi details summary::-webkit-details-marker{display:none}.mi details summary{list-style:none}
+.mi .pill{display:inline-block;border:1px solid var(--brand);color:var(--accent);border-radius:10px;padding:6px 12px}
+.mi .blocks{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 4px}.mi .blocks i{width:22px;height:10px;border-radius:3px;background:var(--line)}
+.mi .blocks i.on{background:var(--brand)}.mi .blocks i.mark{outline:1px dashed var(--muted);outline-offset:1px}
+.mi .kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.mi table{width:100%;border-collapse:collapse;margin-top:8px}
+.mi th{font-size:12.5px;color:var(--muted);font-weight:500;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+.mi th:first-child,.mi th:nth-child(2){text-align:left}
+.mi td{padding:8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.mi td:first-child{text-align:left;white-space:normal}
+.mi tr.mr{cursor:pointer}.mi tr.mr:hover td{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.mi .ic{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:9px;margin-right:10px;vertical-align:middle;color:var(--ink)}
+.mi .ub{position:relative;height:10px;background:var(--line);border-radius:99px;min-width:90px}
+.mi .ub i{position:absolute;top:0;bottom:0;left:0;border-radius:99px}
+.mi .ub b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.7}
+.mi .over{display:inline-block;background:color-mix(in srgb,var(--c2) 18%,transparent);color:var(--bad);border-radius:8px;padding:3px 8px;font-weight:700}
+.mi .txs td{background:var(--bg);font-size:13px;color:var(--muted);text-align:left;white-space:normal}
+.mi .top{display:flex;align-items:center;gap:12px;border:1px solid var(--brand);border-radius:12px;padding:10px 14px}
+.mi .mlist{display:none}.mi .mobTop{display:none}
+@media (max-width:720px){.mi .deskTop{display:none}.mi .mobTop{display:block;padding:0;border:0;background:none}}
+@media (max-width:900px){.mi table.desk{display:none}.mi .mlist{display:block}}
+.mi .mrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);min-height:44px;cursor:pointer;width:100%;background:none;color:inherit;text-align:left;font-weight:400;border-radius:0}
+.mi .mrow .ub{grid-column:2/-1;min-width:0}
+.mi .mtx{font-size:13px;color:var(--muted);padding:4px 0 8px 44px}
 /* charts: brand palette */
 :root{--c1:#9a5ff9;--c2:#ff715b;--c3:#1bd5ac;--oj:#f2bb05;--cotton:#e9e6ff;--charcoal:#3d4648}
 .duo{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.duo svg{width:min(260px,100%);height:auto;flex:none}.duoleg{display:grid;gap:12px;min-width:170px}
@@ -263,7 +306,6 @@ td.r{text-align:right;white-space:nowrap}
       <div class="card sum" id="sumGigs"></div>
     </div>
 
-    <div class="card section ins" id="insights"></div>
 
     <div class="card section">
       <div class="head"><h2>Add an expense or income</h2>
@@ -363,6 +405,8 @@ td.r{text-align:right;white-space:nowrap}
         <p class="muted small" style="margin:8px 0 0">Returns are your own estimate, not a promise: investments like MyInvestor go up and down. Tax: accounts that pay interest monthly (like Trade Republic) withhold 19% each month; index funds are only taxed when you sell, so leave their tax at 0 here. Update "Balance now" every so often to keep the forecast honest.</p>
       </div>
     </div>
+
+    <section class="mi" id="insights" aria-labelledby="miTitle"></section>
 
   </div>
 </div>
@@ -1092,59 +1136,121 @@ function drawProj() {
 const vizRO = new ResizeObserver(drawViz);
 vizRO.observe($('trendFig')); vizRO.observe($('projFig'));
 
-/* ---------- insights (rules from your own numbers, updates live) ---------- */
+/* ---------- monthly insights (live, from your own numbers) ---------- */
+const ICONS = {
+  bag: '<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  glass: '<path d="M7 3h10l-1 6a4 4 0 0 1-8 0L7 3z"/><path d="M12 13v7M8 20h8"/>',
+  fork: '<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8M15 3c-1.5 2-1.5 6 0 8h1v10"/>',
+  plane: '<path d="M10 14l-6-2 1-2 7 1 4-6h2l-2 7 5 2-1 2-5-1-3 5h-2l1-5z"/>',
+  spark: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6z"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M19 19v2H6"/>',
+  cart: '<path d="M3 4h3l2 11h11l2-8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+  trend: '<path d="M4 19h16M6 15l4-4 3 3 6-7"/>',
+  shield: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="8" cy="8" r="1.5"/>'
+};
+function icon(name, size = 18) { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.7'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICONS[name] || ICONS.dots; return s; }
+function catIcon(n) { n = n.toLowerCase();
+  return /shop|fashion|cloth/.test(n) ? 'bag' : /going out|bar|drink|party/.test(n) ? 'glass' : /restaur|food|eat|caf/.test(n) ? 'fork' : /vacation|travel|trip|holiday/.test(n) ? 'plane'
+    : /skin|makeup|beauty/.test(n) ? 'spark' : /teach|book|school|course/.test(n) ? 'book' : /super|grocer/.test(n) ? 'cart' : 'dots'; }
+let miOpen = null;
 function renderInsights() {
-  const box = $('insights'); if (!items.length) return box.replaceChildren();
+  const box = $('insights'); if (!box) return;
+  const head = el('div', { class: 'mh' }, el('h2', { id: 'miTitle' }, 'Monthly insights'), el('p', {}, 'Your money at a glance'));
+  if (!items.length) return box.replaceChildren(head, el('div', { class: 'c muted' }, 'Loading…'));
   const t = totals(), now = new Date();
-  const isCur = now.getFullYear() === month.getFullYear() && now.getMonth() === month.getMonth();
+  const isCur = now.getFullYear() === month.getFullYear() && now.getMonth() === month.getMonth(), past = monthIsPast();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(), day = isCur ? now.getDate() : days;
-  const pockets = items.filter(i => i.kind === 'pocket');
-  const pIds = new Set(pockets.map(i => i.id)), sp = entries.filter(e => pIds.has(e.item_id));
+  const pockets = items.filter(i => i.kind === 'pocket'), pIds = new Set(pockets.map(i => i.id)), sp = entries.filter(e => pIds.has(e.item_id));
   const spend = t.pocketsSpent + t.lent, gigs = t.gigsIn + t.repaid;
-  const P = (...k) => el('p', {}, ...k), M = v => el('mark', {}, eur(v)), B = v => el('span', { class: 'bad' }, eur(v));
-  const out = [el('h2', {}, 'What this month says')];
-  if (!sp.length && !t.lent) { out.push(P(el('span', { class: 'muted' }, 'Log a few expenses and this block will tell you where your money is going and where you could cut back.'))); return box.replaceChildren(...out); }
-  // 1. who paid for the spending
-  if (spend > gigs + 0.5) out.push(P('Your spending ran ', B(spend - gigs), ' past your side-gig income' + (gigs ? ' (' + eur(gigs) + ')' : '') + ', so your salary ended up covering it. That money would otherwise stay with you or go to savings.'));
-  else out.push(P('Your side gigs covered all of your spending, with ', M(gigs - spend), ' to spare. That\'s exactly how the plan is meant to work.'));
-  // 2. pace
-  const budget = t.pocketsPlan;
-  if (isCur && day >= 7 && day < days && t.pocketsSpent > 0) {
-    const proj = t.pocketsSpent / day * days;
-    if (budget > 0) out.push(P('At this pace you\'ll spend about ', proj > budget ? B(proj) : M(proj), ' from your pockets by the end of ' + month.toLocaleDateString('en-GB', { month: 'long' }) + ', against a budget of ' + eur(budget) + (proj > budget ? '. Slowing down now keeps it in check.' : '. Nicely on track.')));
-  }
-  // 3. biggest pocket + over/trending
-  const per = pockets.map(i => { const es = sp.filter(e => e.item_id === i.id), v = es.reduce((a, e) => a + num(e.amount), 0);
-    return { i, v, n: es.length, b: num(i.amount), proj: isCur ? v / day * days : v }; }).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
-  if (per[0]) { const top = per[0];
-    out.push(P(el('b', {}, top.i.name), ' is where most of your spending goes: ' + eur(top.v) + ' over ' + top.n + (top.n === 1 ? ' purchase' : ' purchases') + (top.n > 1 ? ', about ' + eur(top.v / top.n) + ' each' : '') + ' (' + Math.round(top.v / t.pocketsSpent * 100) + '% of your pocket spending).')); }
-  // 4. weekday pattern
-  const wk = Array(7).fill(0); for (const e of sp) wk[(new Date(e.spent_on + 'T00:00').getDay() + 6) % 7] += num(e.amount);
-  const wkEnd = wk[4] + wk[5] + wk[6], tot = wk.reduce((a, b) => a + b, 0);
-  if (sp.length >= 5 && wkEnd / tot > 0.5) out.push(P(Math.round(wkEnd / tot * 100) + '% of your spending happens Friday to Sunday. Planning weekends ahead (a set amount for going out) is where the biggest wins usually are.'));
-  // 5. emergency fund
+  const mName = month.toLocaleDateString('en-GB', { month: 'long' });
+
+  // 1. status banner
+  let st, title, detail;
+  if (!spend && !gigs) { st = 'var(--line)'; title = [icon('check', 22), 'Nothing logged yet for ' + mName]; detail = [el('div', { class: 'lbl' }, 'Add expenses or side-gig income and this fills in.')]; }
+  else if (spend > gigs + 0.004) { st = 'var(--c2)'; title = [el('span', { style: 'color:var(--bad)' }, icon('alert', 22)), 'Spending is ahead of plan'];
+    detail = [el('div', {}, el('b', { style: 'color:var(--bad)' }, eur(spend - gigs)), ' covered by salary'), el('div', { class: 'lbl' }, 'Side-gig income: ' + eur(gigs))]; }
+  else if (gigs > 0 && spend >= gigs * 0.85) { st = 'var(--oj)'; title = [el('span', { style: 'color:var(--oj)' }, icon('alert', 22)), 'Close to your side-gig income'];
+    detail = [el('div', {}, el('b', {}, eur(gigs - spend)), ' still available'), el('div', { class: 'lbl' }, 'Side-gig income: ' + eur(gigs))]; }
+  else { st = 'var(--brand)'; title = [el('span', { style: 'color:var(--accent)' }, icon('check', 22)), 'Spending is within plan'];
+    detail = [el('div', {}, el('b', { style: 'color:var(--accent)' }, eur(gigs - spend)), ' still available'), el('div', { class: 'lbl' }, 'Side-gig income: ' + eur(gigs))]; }
+  const banner = el('div', { class: 'c banner full', style: '--st:' + st, role: 'status' }, el('div', { class: 'bt' }, ...title), el('div', { class: 'bd2' }, ...detail));
+
+  // 2. spending outlook
+  const budget = t.pocketsPlan, actual = t.pocketsSpent, forecast = isCur && day < days && day >= 1;
+  const proj = forecast ? actual / day * days : actual, scale = Math.max(proj, budget, 1);
+  const bar = (lab, v, c) => [el('span', { class: 'lbl' }, lab), el('div', { class: 'trk' }, el('i', { style: 'width:' + (v / scale * 100) + '%;background:' + c })), el('span', {}, eur(v))];
+  const diff = proj - budget;
+  const outlook = el('div', { class: 'c' }, el('h3', {}, icon('trend'), 'Spending outlook'),
+    el('div', { class: 'pair' },
+      el('div', {}, el('div', { class: 'fig1', style: budget && proj > budget ? 'color:var(--bad)' : '' }, eur(proj)), el('div', { class: 'lbl' }, forecast ? 'Projected spending' : past ? 'Final spending' : 'Spent so far')),
+      el('div', {}, el('div', { class: 'fig1' }, budget ? eur(budget) : '—'), el('div', { class: 'lbl' }, 'Monthly budget'))),
+    el('div', { class: 'hb' }, ...bar(forecast ? 'Projected' : 'Actual', proj, budget && proj > budget ? 'var(--c2)' : 'var(--brand)'), ...(budget ? bar('Budget', budget, 'var(--muted)') : [])),
+    forecast ? el('div', { class: 'lbl', style: 'margin-top:8px' }, 'Spent so far: ' + eur(actual) + ' in ' + day + ' of ' + days + ' days') : null,
+    !budget ? el('div', { class: 'callout ok' }, 'Set pocket budgets to compare against a plan.')
+      : diff > 0.004 ? el('div', { class: 'callout bad' }, (forecast ? 'Projected ' : '') + eur(diff) + ' over budget')
+      : el('div', { class: 'callout ok' }, eur(-diff) + (forecast ? ' projected under budget' : ' under budget')),
+    el('details', {}, el('summary', {}, 'How is this calculated?'),
+      el('p', { style: 'margin:6px 0 0' }, forecast ? 'Pocket spending so far (' + eur(actual) + ') divided by the ' + day + ' days that have passed, times the ' + days + ' days in ' + mName + '. One big purchase early in the month makes this jump, so it settles as the month goes on. Must-pays, savings and loans are not included.'
+        : 'Total pocket spending for ' + mName + ', compared with the sum of your pocket budgets. Must-pays, savings and loans are not included.')));
+
+  // 3. emergency fund (savings accounts with interest tax or a low rate = cash-like)
   const sav = items.filter(i => i.kind === 'saving'), liquid = sav.filter(i => num(i.tax_pct) > 0 || num(i.rate) <= 4);
-  const essentials = items.filter(i => i.kind === 'must').reduce((a, i) => a + num(i.amount), 0) + budget;
-  const bal = liquid.reduce((a, i) => a + num(i.balance), 0);
-  if (essentials > 0) {
-    if (!sav.some(i => i.balance != null)) out.push(P('Emergency fund: add your account balances in "Savings forecast" below and I\'ll tell you how many months of living costs you have covered.'));
-    else { const months = bal / essentials, names = liquid.map(i => i.name).join(' + ') || 'savings';
-      out.push(P('Emergency fund: your ' + names + ' (' + eur(bal) + ') covers about ', months >= 3 ? el('mark', {}, months.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' months') : el('span', { class: 'bad' }, months.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' months'),
-        ' of must-pays plus pocket budgets (' + eur(essentials) + '/month). ' + (months >= 6 ? 'That\'s a full cushion, so extra savings can go to investing or your vacation.' : months >= 3 ? 'That\'s a solid base; 6 months is the comfortable goal.' : 'Aim for at least 3 months (' + eur(essentials * 3) + ') before anything else.'))); }
+  const monthly = items.filter(i => i.kind === 'must').reduce((a, i) => a + num(i.amount), 0) + budget;
+  const bal = liquid.reduce((a, i) => a + num(i.balance), 0), hasBal = liquid.some(i => i.balance != null);
+  let ef;
+  if (!hasBal || !monthly) ef = el('div', { class: 'c' }, el('h3', {}, el('span', { style: 'color:var(--accent)' }, icon('shield')), 'Emergency fund'),
+    el('p', { class: 'lbl', style: 'margin:0' }, !hasBal ? 'Add your savings balances under "Savings forecast" above to see how many months of living costs you have covered.' : 'Add your must-pays and pocket budgets to calculate this.'));
+  else { const m = bal / monthly, n = Math.max(6, Math.ceil(m));
+    ef = el('div', { class: 'c' }, el('h3', {}, el('span', { style: 'color:var(--accent)' }, icon('shield')), 'Emergency fund'),
+      el('div', { class: 'pair' }, el('div', {}, el('div', { class: 'fig1' }, eur(bal)), el('div', { class: 'lbl' }, 'Balance' + (liquid.length ? ' · ' + liquid.map(i => i.name).join(' + ') : ''))),
+        el('div', {}, el('div', { class: 'pill' }, el('div', { class: 'fig1', style: 'font-size:24px' }, m.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' months'), el('div', { class: 'lbl' }, 'Covered')))),
+      el('div', { class: 'blocks', role: 'img', 'aria-label': m.toFixed(1) + ' months covered' }, Array.from({ length: n }, (_, k) => el('i', { class: (k < Math.floor(m) ? 'on' : '') + (k === 2 || k === 5 ? ' mark' : ''), title: 'Month ' + (k + 1) }))),
+      el('div', { class: 'lbl', style: 'margin-bottom:8px' }, 'Each block is one month. Dashed blocks mark 3 and 6 months, the common guideline.'),
+      el('div', { class: 'kv' }, el('span', { class: 'lbl' }, 'Monthly expenses (must-pays + pocket budgets)'), el('b', {}, eur(monthly)))); }
+
+  // 4. where you can cut back
+  const per = pockets.map(i => { const es = sp.filter(e => e.item_id === i.id), v = es.reduce((a, e) => a + num(e.amount), 0); return { i, v, es, b: num(i.amount) }; });
+  const overs = per.filter(x => x.v > x.b + 0.004 && x.v > 0).map(x => ({ ...x, over: x.v - x.b, pct: x.b ? x.v / x.b * 100 : null })).sort((a, b) => b.over - a.over);
+  const totalOver = overs.reduce((a, x) => a + x.over, 0), maxPct = Math.max(100, ...overs.map(x => x.pct || 100));
+  const ubar = x => { const w = x.pct == null ? 100 : x.pct / maxPct * 100, at100 = 100 / maxPct * 100;
+    return el('div', { class: 'ub', role: 'img', 'aria-label': x.pct == null ? 'No budget set' : Math.round(x.pct) + '% of budget' },
+      x.pct == null ? el('i', { style: 'width:100%;background:var(--c2)' }) : [el('i', { style: 'width:' + Math.min(w, at100) + '%;background:var(--brand)' }), el('i', { style: 'left:' + at100 + '%;width:' + Math.max(0, w - at100) + '%;background:var(--c2);border-radius:0 99px 99px 0' })],
+      x.pct == null ? null : el('b', { style: 'left:calc(' + at100 + '% - 1px)' })); };
+  const txList = x => x.es.slice().sort((a, b) => a.spent_on < b.spent_on ? 1 : -1).map(e => new Date(e.spent_on + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · ' + eur(e.amount) + (e.note ? ' · ' + e.note : '')).join('\n');
+  const toggle = id => { miOpen = miOpen === id ? null : id; renderInsights(); };
+  const topX = per.filter(x => x.v > 0).sort((a, b) => b.v - a.v)[0];
+  const topBox = topX ? el('div', { class: 'top' }, el('span', { style: 'color:var(--accent)' }, icon('tag', 20)),
+    el('div', {}, el('div', { class: 'lbl' }, 'Top spending category'), el('div', {}, el('b', {}, topX.i.name), ' · ' + eur(topX.v)),
+      el('div', { class: 'lbl' }, Math.round(topX.v / (actual || 1) * 100) + '% of pocket spending · ' + topX.es.length + (topX.es.length === 1 ? ' transaction' : ' transactions')))) : null;
+  let cut;
+  if (!overs.length) cut = el('div', { class: 'c full' }, el('h3', {}, el('span', { style: 'color:var(--accent)' }, icon('check')), 'Every pocket is within budget'),
+    el('p', { class: 'lbl', style: 'margin:0 0 12px' }, budget ? 'Nothing to cut back this month. Nice work.' : 'Set a budget on each pocket to see where you could cut back.'), topBox);
+  else {
+    const rows = overs.flatMap(x => { const open = miOpen === x.i.id;
+      const tr = el('tr', { class: 'mr', tabindex: '0', 'aria-expanded': String(open), onclick: () => toggle(x.i.id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(x.i.id); } } },
+        el('td', {}, el('span', { class: 'ic' }, icon(catIcon(x.i.name))), el('b', {}, x.i.name)),
+        el('td', { style: 'width:30%' }, ubar(x)), el('td', {}, x.pct == null ? 'No budget' : Math.round(x.pct) + '%'),
+        el('td', {}, eur(x.b)), el('td', {}, eur(x.v)), el('td', {}, el('span', { class: 'over' }, '+' + eur(x.over))));
+      return open ? [tr, el('tr', { class: 'txs' }, el('td', { colspan: '6', style: 'white-space:pre-line' }, txList(x)))] : [tr]; });
+    const mrows = overs.flatMap(x => { const open = miOpen === x.i.id;
+      const b = el('button', { type: 'button', class: 'mrow', 'aria-expanded': String(open), onclick: () => toggle(x.i.id) },
+        el('span', { class: 'ic' }, icon(catIcon(x.i.name))), el('div', {}, el('b', {}, x.i.name), el('div', { class: 'lbl' }, eur(x.v) + ' / ' + (x.b ? eur(x.b) : 'no budget'))),
+        el('span', { class: 'over' }, '+' + eur(x.over)), ubar(x));
+      return open ? [b, el('div', { class: 'mtx', style: 'white-space:pre-line' }, txList(x))] : [b]; });
+    cut = el('div', { class: 'c full' },
+      el('div', { class: 'row between', style: 'flex-wrap:wrap;gap:12px;align-items:flex-start' },
+        el('div', {}, el('h3', { style: 'margin-bottom:2px' }, 'Where you can cut back'), el('div', { class: 'lbl' }, eur(totalOver) + ' over budget across ' + overs.length + (overs.length === 1 ? ' category' : ' categories') + '. Tap a row to see the purchases.')),
+        el('div', { class: 'deskTop' }, topBox)),
+      el('table', { class: 'desk' }, el('tr', {}, ['Category', 'Budget usage', '', 'Budget', 'Actual', 'Over budget'].map(h => el('th', {}, h))), ...rows),
+      el('div', { class: 'mlist' }, ...mrows));
   }
-  // 6. where to cut back
-  const tips = [];
-  for (const x of per.filter(x => x.b > 0 && x.v > x.b)) tips.push(['var(--bad)', [el('b', {}, x.i.name), ': you\'re ', B(x.v - x.b), ' over its ' + eur(x.b) + ' budget. Holding it to budget next month frees that money straight away.']]);
-  for (const x of per.filter(x => x.b > 0 && x.v <= x.b && x.proj > x.b * 1.05)) tips.push(['var(--oj)', [el('b', {}, x.i.name), ': on pace for ' + eur(x.proj) + ' against ' + eur(x.b) + '. You have ' + eur(x.b - x.v) + ' left for the rest of the month.']]);
-  if (per[0] && per[0].v >= 30) { const cut = per[0].v * 0.25;
-    tips.push(['var(--c3)', ['Spending 25% less on ', el('b', {}, per[0].i.name), ' would have saved ', M(cut), ' this month. If that\'s a typical month, that\'s ' + eur(cut * 12) + ' a year towards your vacation.']]); }
-  const small = sp.filter(e => num(e.amount) < 10);
-  if (small.length >= 4) tips.push(['var(--c2)', [small.length + ' small purchases under 10 € added up to ', M(small.reduce((a, e) => a + num(e.amount), 0)), '. Small buys are the easiest to skip without noticing.']]);
-  const subs = items.filter(i => i.kind === 'must' && num(i.amount) > 0 && num(i.amount) < 30);
-  if (subs.length >= 3) { const v = subs.reduce((a, i) => a + num(i.amount), 0);
-    tips.push(['var(--c1)', ['Your ' + subs.length + ' smaller must-pays (' + subs.map(i => i.name).slice(0, 4).join(', ') + (subs.length > 4 ? '…' : '') + ') cost ', M(v), ' a month, or ' + eur(v * 12) + ' a year. Worth checking you still use every one.']]); }
-  if (tips.length) out.push(el('h3', {}, 'Where you can cut back'), el('ul', {}, tips.slice(0, 4).map(([c, kids]) => el('li', { style: 'border-left-color:' + c }, ...kids))));
-  box.replaceChildren(...out);
+  const mobileTop = overs.length && topBox ? el('div', { class: 'c full mobTop' }, topBox.cloneNode(true)) : null;
+  box.replaceChildren(head, el('div', { class: 'grid' }, banner, outlook, ef, cut, mobileTop));
 }
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
