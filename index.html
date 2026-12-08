@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Ledger</title>
+<title>Monthly budget</title>
 <style>
 :root{
   --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e6e4de;
@@ -133,7 +133,7 @@ td.r{text-align:right;white-space:nowrap}
 <!-- LOGIN -->
 <div id="login">
   <form class="card" id="loginForm" autocomplete="on">
-    <h1>Ledger</h1>
+    <h1>My budget</h1>
     <p class="muted small" style="margin:4px 0 0">Private. Log in to continue.</p>
     <label for="u">Username</label>
     <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -160,7 +160,7 @@ td.r{text-align:right;white-space:nowrap}
 <div id="app" class="hidden">
   <div class="wrap">
     <header>
-      <h1>Ledger</h1>
+      <h1>My budget</h1>
       <div class="month">
         <button class="ghost" id="prevM" aria-label="Previous month">‹</button>
         <span id="monthLabel"></span>
@@ -258,14 +258,14 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const SUPABASE_URL = 'https://ryxjqkhccsxwksfzodjl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Y5xEvC1SUZkwuHoQZQ3aBA_9ZnmCiPr';
-const USER_DOMAIN = 'ledger.local';
+const USER_DOMAIN = 'budget.local';
 const IDLE_MINUTES = 5;
-const IDLE_MS = IDLE_MINUTES * 60000, LAST_KEY = 'ledger-last-active';
+const IDLE_MS = IDLE_MINUTES * 60000, LAST_KEY = 'budget-last-active';
 
 // Bank-style session: kept in this tab only (sessionStorage), survives a refresh while you're active,
 // and is wiped after 5 minutes without activity or when the tab is closed.
 let store = null; try { sessionStorage.setItem('t', '1'); sessionStorage.removeItem('t'); store = sessionStorage; } catch {}
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: !!store, storage: store || undefined, storageKey: 'ledger-auth', autoRefreshToken: true, detectSessionInUrl: false } });
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: !!store, storage: store || undefined, storageKey: 'budget-auth', autoRefreshToken: true, detectSessionInUrl: false } });
 
 const $ = id => document.getElementById(id);
 const eur = n => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
