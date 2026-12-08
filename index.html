@@ -88,6 +88,28 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .bd .track i.over{background:var(--bad)}
 .bd .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bd .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* calendar modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:10}
+.modal .card{width:100%;max-width:560px;max-height:calc(100vh - 24px);overflow:auto}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.cal .wd{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
+.cal button.d{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 2px;min-height:58px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:500}
+.cal button.d .n{font-size:13px}
+.cal button.d .pay{font-size:11px;font-weight:700}
+.cal button.d .hr{font-size:10.5px;color:var(--muted)}
+.cal button.d.paid{background:#cfeedd;border-color:#7cc59e;color:#14532d}
+.cal button.d.paid .hr{color:#2f6f4a}
+@media (prefers-color-scheme: dark){.cal button.d.paid{background:#1d4b33;border-color:#2f8a5a;color:#d6f5e3}.cal button.d.paid .hr{color:#a8e0c0}}
+.cal button.d.today{outline:2px solid var(--accent);outline-offset:-2px}
+.cal button.d.sel{box-shadow:0 0 0 2px var(--ink) inset}
+.cal .blank{min-height:58px}
+.calsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;text-align:center}
+@media (max-width:480px){.calsum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calsum div{background:var(--bg);border-radius:10px;padding:8px 4px}
+.calsum b{display:block;font-size:16px}
+.dayed{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.dayed label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+.dayed .full{grid-column:1/-1}
 /* log */
 .logform{display:grid;grid-template-columns:2fr 1fr 1fr 2fr auto;gap:8px;align-items:end}
 @media (max-width:640px){.logform{grid-template-columns:1fr 1fr}.logform .full{grid-column:1/-1}}
@@ -197,6 +219,25 @@ td.r{text-align:right;white-space:nowrap}
 
   </div>
 </div>
+<div class="modal hidden" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+  <div class="card">
+    <div class="row between"><h1 id="calTitle" style="font-size:19px"></h1><button class="ghost" id="calClose" aria-label="Close">Close</button></div>
+    <div class="row between" style="margin-top:10px;flex-wrap:wrap">
+      <div class="month"><button class="ghost" id="calPrev" aria-label="Previous month">‹</button><span id="calMonthLabel"></span><button class="ghost" id="calNext" aria-label="Next month">›</button></div>
+      <label class="row small muted" style="gap:6px">Rate €/h <input id="calRate" type="number" step="0.5" min="0" inputmode="decimal" style="width:80px"></label>
+    </div>
+    <div class="cal" id="calGrid"></div>
+    <p class="muted small" style="margin:6px 0 0">Green = a day you got paid, with the amount. Hours show under the date. Tap a day to edit it.</p>
+    <div class="calsum" id="calSum"></div>
+    <form class="dayed hidden" id="dayEd">
+      <div class="full"><b id="dayEdTitle"></b></div>
+      <div><label for="dHours">Hours worked</label><input id="dHours" type="number" step="0.25" min="0" inputmode="decimal" placeholder="0"></div>
+      <div><label>Earned</label><div id="dEarned" style="padding:9px 0;font-weight:600"></div></div>
+      <div class="full"><label for="dPay">Payment received this day €</label><input id="dPay" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0"></div>
+      <div class="full row"><button type="submit" style="flex:1">Save day</button><button type="button" class="ghost" id="dCancel">Cancel</button></div>
+    </form>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -253,7 +294,7 @@ $('pwdForm').addEventListener('submit', async e => {
 });
 $('changePwd').onclick = () => { $('pwdErr').textContent = ''; show('pwd'); };
 
-async function lock() { await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
+async function lock() { closeCal?.(); await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
 $('logout').onclick = lock;
 
 let idleTimer;
@@ -368,7 +409,7 @@ function renderList(kind) {
     if (kind === 'income') {
       const sel = el('select', { style: 'width:auto;padding:2px 6px;font-size:12px' }, el('option', { value: 'salary' }, 'Salary'), el('option', { value: 'gig' }, 'Side gig'));
       sel.value = it.source || 'gig'; sel.onchange = () => saveItem(it, { source: sel.value });
-      meta.push(sel);
+      meta.push(sel, el('button', { class: 'ghost', style: 'padding:3px 10px;font-size:12px', onclick: () => openCal(it) }, 'Calendar & hours'));
       if (hasLog(it.id)) meta.push(el('span', {}, 'Received this month: ' + eur(logged(it.id))));
     }
     if (kind === 'must' && hasLog(it.id)) meta.push(el('span', {}, '+ ' + eur(logged(it.id)) + ' extra this month'));
@@ -440,6 +481,85 @@ $('logForm').addEventListener('submit', async e => {
   if (d.getMonth() !== month.getMonth() || d.getFullYear() !== month.getFullYear()) { month = new Date(d.getFullYear(), d.getMonth(), 1); }
   loadEntries();
 });
+
+
+/* ---------- pay & hours calendar ---------- */
+let cal = { item: null, month: null, work: [], pays: [], sel: null };
+const calEnd = m => new Date(m.getFullYear(), m.getMonth() + 1, 0);
+async function openCal(it) {
+  cal = { item: it, month: new Date(month), work: [], pays: [], sel: null };
+  $('calTitle').textContent = it.name;
+  $('calRate').value = it.rate != null ? num(it.rate) : '';
+  $('calModal').classList.remove('hidden');
+  await loadCal();
+}
+async function loadCal() {
+  const from = ymd(cal.month), to = ymd(calEnd(cal.month));
+  const [w, p] = await Promise.all([
+    sb.from('work_log').select('*').eq('item_id', cal.item.id).gte('day', from).lte('day', to),
+    sb.from('entries').select('*').eq('item_id', cal.item.id).gte('spent_on', from).lte('spent_on', to)]);
+  if (w.error || p.error) return toast('Could not load: ' + (w.error || p.error).message);
+  cal.work = w.data; cal.pays = p.data; renderCal();
+}
+function dayData(d) {
+  const w = cal.work.find(x => x.day === d);
+  const pays = cal.pays.filter(x => x.spent_on === d);
+  return { w, pays, paid: pays.reduce((s, x) => s + num(x.amount), 0) };
+}
+function renderCal() {
+  $('calMonthLabel').textContent = cal.month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const first = (cal.month.getDay() + 6) % 7, days = calEnd(cal.month).getDate(), today = ymd(new Date());
+  const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => el('div', { class: 'wd' }, w));
+  for (let i = 0; i < first; i++) cells.push(el('div', { class: 'blank' }));
+  for (let n = 1; n <= days; n++) {
+    const d = ymd(new Date(cal.month.getFullYear(), cal.month.getMonth(), n)), x = dayData(d);
+    cells.push(el('button', { type: 'button', class: 'd' + (x.paid ? ' paid' : '') + (d === today ? ' today' : '') + (d === cal.sel ? ' sel' : ''),
+      'aria-label': n + (x.paid ? ', paid ' + eur(x.paid) : '') + (x.w ? ', ' + num(x.w.hours) + ' hours' : ''), onclick: () => editDay(d) },
+      el('span', { class: 'n' }, String(n)),
+      x.paid ? el('span', { class: 'pay' }, eur(x.paid).replace(',00', '')) : null,
+      x.w && num(x.w.hours) ? el('span', { class: 'hr' }, num(x.w.hours) + ' h') : null));
+  }
+  $('calGrid').replaceChildren(...cells);
+  const hours = cal.work.reduce((s, w) => s + num(w.hours), 0);
+  const earned = cal.work.reduce((s, w) => s + num(w.hours) * num(w.rate), 0);
+  const received = cal.pays.reduce((s, p) => s + num(p.amount), 0), diff = earned - received;
+  const box = (label, val, style) => el('div', {}, el('b', { style: style || '' }, val), el('span', { class: 'muted small' }, label));
+  $('calSum').replaceChildren(box('hours', String(Math.round(hours * 100) / 100)), box('earned', eur(earned)), box('received', eur(received)),
+    diff > 0.005 ? box('still owed', eur(diff), 'color:var(--warn)') : box(diff < -0.005 ? 'paid ahead' : 'all paid', eur(Math.abs(diff)), 'color:var(--accent)'));
+}
+function editDay(d) {
+  cal.sel = d; const x = dayData(d);
+  $('dayEdTitle').textContent = new Date(d + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('dHours').value = x.w ? num(x.w.hours) : '';
+  $('dPay').value = x.paid ? x.paid : '';
+  $('dayEd').classList.remove('hidden'); updEarned(); renderCal();
+  $('dHours').focus();
+}
+function curRate() { const x = dayData(cal.sel); return x.w && num($('dHours').value) === num(x.w.hours) ? num(x.w.rate) : num($('calRate').value); }
+function updEarned() { const h = num($('dHours').value), r = curRate(); $('dEarned').textContent = h ? h + ' h × ' + eur(r) + ' = ' + eur(h * r) : '—'; }
+$('dHours').oninput = updEarned;
+$('dCancel').onclick = () => { cal.sel = null; $('dayEd').classList.add('hidden'); renderCal(); };
+$('calRate').onchange = async () => { await saveItem(cal.item, { rate: num($('calRate').value) }); if (cal.sel) updEarned(); };
+$('dayEd').addEventListener('submit', async e => {
+  e.preventDefault();
+  const d = cal.sel, x = dayData(d), h = num($('dHours').value), pay = num($('dPay').value), id = cal.item.id;
+  let r;
+  if (h > 0) r = x.w ? await sb.from('work_log').update({ hours: h, rate: curRate() }).eq('id', x.w.id) : await sb.from('work_log').insert({ item_id: id, day: d, hours: h, rate: num($('calRate').value) });
+  else if (x.w) r = await sb.from('work_log').delete().eq('id', x.w.id);
+  if (r?.error) return toast('Not saved: ' + r.error.message);
+  if (pay !== x.paid) {
+    if (x.pays.length) { const del = await sb.from('entries').delete().in('id', x.pays.map(p => p.id)); if (del.error) return toast('Not saved: ' + del.error.message); }
+    if (pay > 0) { const ins = await sb.from('entries').insert({ item_id: id, amount: pay, spent_on: d, note: 'Payment' }); if (ins.error) return toast('Not saved: ' + ins.error.message); }
+  }
+  toast('Saved'); cal.sel = null; $('dayEd').classList.add('hidden');
+  await loadCal(); loadEntries();
+});
+function closeCal() { $('calModal').classList.add('hidden'); cal.sel = null; $('dayEd').classList.add('hidden'); }
+$('calClose').onclick = closeCal;
+$('calModal').addEventListener('click', e => { if (e.target.id === 'calModal') closeCal(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('calModal').classList.contains('hidden')) closeCal(); });
+$('calPrev').onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() - 1, 1); cal.sel = null; $('dayEd').classList.add('hidden'); loadCal(); };
+$('calNext').onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 1); cal.sel = null; $('dayEd').classList.add('hidden'); loadCal(); };
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
 $('prevM').onclick = () => setMonth(-1);
