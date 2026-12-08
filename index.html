@@ -88,6 +88,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;ma
 .bd .track i.over{background:var(--bad)}
 .bd .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bd .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loan{padding:10px 0;border-top:1px solid var(--line)}
+.loan:first-child{border-top:0}
+.loan .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.loan .bar{height:10px;margin:6px 0 4px}
+.loan details{font-size:13px;color:var(--muted)}
+.loan details summary{cursor:pointer}
+.loan.done .top b{color:var(--accent)}
 /* calendar modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:10}
 .modal .card{width:100%;max-width:560px;max-height:calc(100vh - 24px);overflow:auto}
@@ -176,6 +183,7 @@ td.r{text-align:right;white-space:nowrap}
         <div class="full"><label>For</label><select id="logItem" required></select></div>
         <div><label>Amount €</label><input id="logAmt" type="number" step="0.01" min="0" inputmode="decimal" required></div>
         <div><label>Date</label><input id="logDate" type="date" required></div>
+        <div class="full hidden" id="personWrap"><label for="logPerson">Person</label><input id="logPerson" list="peopleList" autocomplete="off" placeholder="Who?"><datalist id="peopleList"></datalist></div>
         <div class="full"><label>Note</label><input id="logNote" placeholder="optional"></div>
         <div class="full"><button type="submit" style="width:100%">Add</button></div>
       </form>
@@ -189,6 +197,11 @@ td.r{text-align:right;white-space:nowrap}
           <option value="all">Everything going out</option>
         </select></div>
       <div id="breakdown"></div>
+    </div>
+
+    <div class="card section">
+      <div class="head"><h2>Money owed to me</h2><span class="muted small" id="owedTotal"></span></div>
+      <div id="owed"></div>
     </div>
 
     <div class="card section">
@@ -294,7 +307,7 @@ $('pwdForm').addEventListener('submit', async e => {
 });
 $('changePwd').onclick = () => { $('pwdErr').textContent = ''; show('pwd'); };
 
-async function lock() { closeCal?.(); await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
+async function lock() { closeCal?.(); loans.rows = []; await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
 $('logout').onclick = lock;
 
 let idleTimer;
@@ -302,7 +315,7 @@ function resetIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { i
 ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, resetIdle, { passive: true }));
 document.addEventListener('visibilitychange', () => { if (document.hidden) document._hiddenAt = Date.now(); else if (document._hiddenAt && Date.now() - document._hiddenAt > IDLE_MINUTES * 60000) lock(); });
 
-async function enterApp() { show('app'); resetIdle(); await loadItems(); await loadEntries(); }
+async function enterApp() { show('app'); resetIdle(); await loadItems(); await loadEntries(); loadLoans(); }
 
 /* ---------- data ---------- */
 async function loadItems() {
@@ -352,8 +365,10 @@ function totals() {
   const savings = by('saving').reduce((s, i) => s + num(i.amount), 0);
   const pocketsPlan = by('pocket').reduce((s, i) => s + num(i.amount), 0);
   const pocketsSpent = by('pocket').reduce((s, i) => s + logged(i.id), 0);
+  const lent = by('lend').reduce((s, i) => s + logged(i.id), 0);
+  const repaid = by('repay').reduce((s, i) => s + logged(i.id), 0);
   const missing = items.filter(i => i.placeholder).length;
-  return { salaryIn, gigsIn, musts, extras, savings, pocketsPlan, pocketsSpent, missing, salaryActual: salaryInc.some(i => hasLog(i.id)), gigsActual: gigInc.some(i => hasLog(i.id)) };
+  return { lent, repaid, salaryIn, gigsIn, musts, extras, savings, pocketsPlan, pocketsSpent, missing, salaryActual: salaryInc.some(i => hasLog(i.id)), gigsActual: gigInc.some(i => hasLog(i.id)) };
 }
 
 /* ---------- render ---------- */
@@ -383,7 +398,7 @@ function renderSummary() {
       t.extras ? el('div', {}, el('span', {}, 'Extras this month'), el('span', {}, '− ' + eur(t.extras))) : null,
       el('div', {}, el('span', {}, 'Savings'), el('span', {}, '− ' + eur(t.savings))))
   );
-  const gLeft = t.gigsIn - t.pocketsSpent, gPlanLeft = t.gigsIn - t.pocketsPlan;
+  const gLeft = t.gigsIn + t.repaid - t.pocketsSpent - t.lent, gPlanLeft = t.gigsIn - t.pocketsPlan;
   $('sumGigs').replaceChildren(
     el('h3', {}, 'Side gigs'),
     el('div', { class: 'muted small' }, 'Graphic design + teaching, pays the pockets'),
@@ -394,6 +409,8 @@ function renderSummary() {
       el('div', {}, el('span', {}, 'Gig income' + (t.gigsActual ? ' (received)' : ' (expected)')), el('b', {}, eur(t.gigsIn))),
       el('div', {}, el('span', {}, 'Pocket budgets'), el('span', {}, '− ' + eur(t.pocketsPlan))),
       el('div', {}, el('span', {}, 'Spent from pockets'), el('span', {}, eur(t.pocketsSpent))),
+      t.lent ? el('div', {}, el('span', {}, 'Lent out this month'), el('span', {}, '− ' + eur(t.lent))) : null,
+      t.repaid ? el('div', {}, el('span', {}, 'Paid back to you'), el('span', {}, '+ ' + eur(t.repaid))) : null,
       t.missing ? el('div', {}, el('span', { class: 'status warn', style: 'margin:4px 0 0' }, t.missing + ' amounts still to fill in')) : null)
   );
 }
@@ -430,17 +447,18 @@ function renderList(kind) {
 
 function renderLog() {
   const sel = $('logItem'), prev = sel.value;
-  const groups = { pocket: 'Spending', income: 'Money received', must: 'Extra on a must-pay', saving: 'Savings' };
-  sel.replaceChildren(...Object.entries(groups).map(([k, label]) => {
-    const g = el('optgroup', { label }); items.filter(i => i.kind === k).forEach(i => g.append(el('option', { value: i.id }, i.name))); return g;
+  const groups = [['Spending', ['pocket', 'lend']], ['Money received', ['income', 'repay']], ['Extra on a must-pay', ['must']], ['Savings', ['saving']]];
+  sel.replaceChildren(...groups.map(([label, kinds]) => {
+    const g = el('optgroup', { label }); kinds.forEach(k => items.filter(i => i.kind === k).forEach(i => g.append(el('option', { value: i.id }, i.name)))); return g;
   }));
   if (prev && items.some(i => i.id === prev)) sel.value = prev;
+  syncPerson();
   renderBreakdown();
   const byId = Object.fromEntries(items.map(i => [i.id, i]));
   $('logTable').replaceChildren(...(entries.length ? entries.map(e => el('tr', {},
     el('td', { class: 'muted small' }, new Date(e.spent_on + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })),
-    el('td', {}, byId[e.item_id]?.name || '—', e.note ? el('span', { class: 'muted small' }, ' · ' + e.note) : null),
-    el('td', { class: 'r' }, (byId[e.item_id]?.kind === 'income' ? '+ ' : '− ') + eur(e.amount)),
+    el('td', {}, byId[e.item_id]?.name || '—', e.person ? el('span', {}, ' · ' + e.person) : null, e.note ? el('span', { class: 'muted small' }, ' · ' + e.note) : null),
+    el('td', { class: 'r' }, (['income', 'repay'].includes(byId[e.item_id]?.kind) ? '+ ' : '− ') + eur(e.amount)),
     el('td', { class: 'r' }, el('button', { class: 'link', 'aria-label': 'Delete entry', onclick: () => delEntry(e) }, '✕'))))
     : [el('tr', {}, el('td', { class: 'muted small' }, 'Nothing logged this month yet.'))]));
 }
@@ -450,7 +468,8 @@ function renderBreakdown() {
   let rows = items.filter(i => i.kind === 'pocket').map(i => ({ name: i.name, v: logged(i.id), budget: num(i.amount) }));
   if (mode === 'all') {
     rows = rows.concat(items.filter(i => i.kind === 'must').map(i => ({ name: i.name, v: num(i.amount) + logged(i.id) })),
-      items.filter(i => i.kind === 'saving').map(i => ({ name: i.name + ' (saved)', v: num(i.amount) })));
+      items.filter(i => i.kind === 'saving').map(i => ({ name: i.name + ' (saved)', v: num(i.amount) })),
+      items.filter(i => i.kind === 'lend').map(i => ({ name: 'Lent out', v: logged(i.id) })));
   }
   rows = rows.filter(r => r.v > 0).sort((a, b) => b.v - a.v);
   const total = rows.reduce((s, r) => s + r.v, 0), max = rows[0]?.v || 1;
@@ -468,15 +487,22 @@ async function delEntry(e) {
   if (!confirm('Delete this entry?')) return;
   const { error } = await sb.from('entries').delete().eq('id', e.id);
   if (error) return toast(error.message);
-  entries = entries.filter(x => x.id !== e.id); renderAll();
+  entries = entries.filter(x => x.id !== e.id); renderAll(); loadLoans();
 }
 
 $('logForm').addEventListener('submit', async e => {
   e.preventDefault();
   const row = { item_id: $('logItem').value, amount: num($('logAmt').value), spent_on: $('logDate').value, note: $('logNote').value.trim() || null };
+  if (isLoanItem(row.item_id)) {
+    row.person = $('logPerson').value.trim().replace(/\s+/g, ' ');
+    if (!row.person) { $('logPerson').focus(); return toast('Add the person\'s name'); }
+    const match = loans.people().find(p => p.key === row.person.toLowerCase());
+    row.person = match ? match.name : row.person.replace(/(^|\s)\S/g, c => c.toUpperCase());
+  }
   const { error } = await sb.from('entries').insert(row);
   if (error) return toast(error.message);
-  $('logAmt').value = ''; $('logNote').value = ''; toast('Added');
+  $('logAmt').value = ''; $('logNote').value = ''; $('logPerson').value = ''; toast('Added');
+  if (row.person) loadLoans();
   const d = new Date(row.spent_on + 'T00:00');
   if (d.getMonth() !== month.getMonth() || d.getFullYear() !== month.getFullYear()) { month = new Date(d.getFullYear(), d.getMonth(), 1); }
   loadEntries();
@@ -560,6 +586,54 @@ $('calModal').addEventListener('click', e => { if (e.target.id === 'calModal') c
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('calModal').classList.contains('hidden')) closeCal(); });
 $('calPrev').onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() - 1, 1); cal.sel = null; $('dayEd').classList.add('hidden'); loadCal(); };
 $('calNext').onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 1); cal.sel = null; $('dayEd').classList.add('hidden'); loadCal(); };
+
+/* ---------- lending ---------- */
+const isLoanItem = id => ['lend', 'repay'].includes(items.find(i => i.id === id)?.kind);
+let loans = { rows: [], people() {
+  const m = new Map();
+  for (const e of this.rows) {
+    const key = (e.person || 'Unknown').trim().toLowerCase();
+    const p = m.get(key) || m.set(key, { key, name: (e.person || 'Unknown').trim(), lent: 0, back: 0, list: [] }).get(key);
+    const kind = items.find(i => i.id === e.item_id)?.kind;
+    if (kind === 'lend') p.lent += num(e.amount); else p.back += num(e.amount);
+    p.list.push({ ...e, kind });
+  }
+  return [...m.values()].sort((a, b) => (b.lent - b.back) - (a.lent - a.back));
+} };
+function syncPerson() {
+  const kind = items.find(i => i.id === $('logItem').value)?.kind;
+  $('personWrap').classList.toggle('hidden', !['lend', 'repay'].includes(kind));
+  $('logPerson').placeholder = kind === 'repay' ? 'Who paid you back?' : 'Who did you lend to?';
+  const ppl = loans.people().filter(p => kind !== 'repay' || p.lent - p.back > 0.005);
+  $('peopleList').replaceChildren(...ppl.map(p => el('option', { value: p.name })));
+}
+$('logItem').addEventListener('change', syncPerson);
+async function loadLoans() {
+  const ids = items.filter(i => ['lend', 'repay'].includes(i.kind)).map(i => i.id);
+  if (!ids.length) { loans.rows = []; return renderLoans(); }
+  const { data, error } = await sb.from('entries').select('*').in('item_id', ids).order('spent_on');
+  if (error) return toast('Could not load loans: ' + error.message);
+  loans.rows = data; renderLoans(); syncPerson();
+}
+function renderLoans() {
+  const ppl = loans.people();
+  const total = ppl.reduce((s, p) => s + Math.max(0, p.lent - p.back), 0);
+  $('owedTotal').textContent = total ? eur(total) + ' still owed in total' : '';
+  if (!ppl.length) { $('owed').replaceChildren(el('p', { class: 'muted small', style: 'margin:0' }, 'No loans yet. Add an expense with "Lending" and the person\'s name, and it shows up here. When they pay you back, log it under Money received as "Paid back" with the same name.')); return; }
+  $('owed').replaceChildren(...ppl.map(p => {
+    const owed = p.lent - p.back, pct = p.lent ? Math.min(100, p.back / p.lent * 100) : 100, done = owed <= 0.005;
+    return el('div', { class: 'loan' + (done ? ' done' : '') },
+      el('div', { class: 'top' }, el('span', { style: 'font-weight:600' }, p.name),
+        el('b', {}, done ? (owed < -0.005 ? 'Paid back +' + eur(-owed) : 'All paid back') : 'Owes ' + eur(owed))),
+      el('div', { class: 'bar' }, el('i', { style: 'width:' + pct + '%' })),
+      el('div', { class: 'muted small' }, 'Lent ' + eur(p.lent) + ' · paid back ' + eur(p.back) + ' (' + Math.round(pct) + '%)'),
+      el('details', {}, el('summary', {}, 'History'),
+        el('table', {}, p.list.map(e => el('tr', {},
+          el('td', {}, new Date(e.spent_on + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })),
+          el('td', {}, e.kind === 'lend' ? 'Lent' : 'Paid back', e.note ? ' · ' + e.note : ''),
+          el('td', { class: 'r' }, (e.kind === 'lend' ? '− ' : '+ ') + eur(e.amount)))))));
+  }));
+}
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
 $('prevM').onclick = () => setMonth(-1);
