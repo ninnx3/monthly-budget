@@ -259,10 +259,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://ryxjqkhccsxwksfzodjl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Y5xEvC1SUZkwuHoQZQ3aBA_9ZnmCiPr';
 const USER_DOMAIN = 'ledger.local';
-const IDLE_MINUTES = 10;
+const IDLE_MINUTES = 5;
+const IDLE_MS = IDLE_MINUTES * 60000, LAST_KEY = 'ledger-last-active';
 
-// Session is kept in memory only: closing or refreshing the page always asks for the password again.
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } });
+// Bank-style session: kept in this tab only (sessionStorage), survives a refresh while you're active,
+// and is wiped after 5 minutes without activity or when the tab is closed.
+let store = null; try { sessionStorage.setItem('t', '1'); sessionStorage.removeItem('t'); store = sessionStorage; } catch {}
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: !!store, storage: store || undefined, storageKey: 'ledger-auth', autoRefreshToken: true, detectSessionInUrl: false } });
 
 const $ = id => document.getElementById(id);
 const eur = n => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -292,7 +295,7 @@ $('loginForm').addEventListener('submit', async e => {
   const { data, error } = await sb.auth.signInWithPassword({ email: username + '@' + USER_DOMAIN, password: $('p').value });
   $('loginBtn').disabled = false; $('p').value = '';
   if (error) { $('loginErr').textContent = 'Wrong username or password.'; return; }
-  if (data.user?.user_metadata?.must_change_password) { show('pwd'); return; }
+  if (data.user?.user_metadata?.must_change_password) { show('pwd'); resetIdle(); return; }
   enterApp();
 });
 
@@ -307,13 +310,22 @@ $('pwdForm').addEventListener('submit', async e => {
 });
 $('changePwd').onclick = () => { $('pwdErr').textContent = ''; show('pwd'); };
 
-async function lock() { closeCal?.(); loans.rows = []; await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
+async function lock() { closeCal?.(); loans.rows = []; try { store?.removeItem(LAST_KEY); } catch {} await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
 $('logout').onclick = lock;
 
-let idleTimer;
-function resetIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!$('app').classList.contains('hidden')) { lock(); $('loginErr').textContent = 'Locked after ' + IDLE_MINUTES + ' minutes of inactivity.'; } }, IDLE_MINUTES * 60000); }
-['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, resetIdle, { passive: true }));
-document.addEventListener('visibilitychange', () => { if (document.hidden) document._hiddenAt = Date.now(); else if (document._hiddenAt && Date.now() - document._hiddenAt > IDLE_MINUTES * 60000) lock(); });
+let lastActive = 0, idleTimer;
+const loggedIn = () => $('login').classList.contains('hidden');
+function touch() {
+  const now = Date.now(); lastActive = now;
+  try { if (loggedIn() && now - +(store?.getItem(LAST_KEY) || 0) > 5000) store?.setItem(LAST_KEY, String(now)); } catch {}
+}
+function idleLock() { lock(); $('loginErr').textContent = 'Signed out after ' + IDLE_MINUTES + ' minutes without activity.'; }
+function checkIdle() { if (loggedIn() && Date.now() - lastActive >= IDLE_MS) idleLock(); }
+function resetIdle() { touch(); clearTimeout(idleTimer); idleTimer = setTimeout(checkIdle, IDLE_MS + 500); }
+['click', 'keydown', 'touchstart', 'scroll', 'input'].forEach(ev => addEventListener(ev, resetIdle, { passive: true }));
+setInterval(checkIdle, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
+addEventListener('pageshow', checkIdle);
 
 async function enterApp() { show('app'); resetIdle(); await loadItems(); await loadEntries(); loadLoans(); }
 
@@ -639,7 +651,18 @@ function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth(
 $('prevM').onclick = () => setMonth(-1);
 $('nextM').onclick = () => setMonth(1);
 $('logDate').value = ymd(new Date());
-show('login'); $('u').focus();
+async function start() {
+  let last = 0; try { last = +(store?.getItem(LAST_KEY) || 0); } catch {}
+  const { data } = await sb.auth.getSession();
+  if (data.session && last && Date.now() - last < IDLE_MS) {
+    lastActive = Date.now();
+    if (data.session.user?.user_metadata?.must_change_password) { show('pwd'); resetIdle(); return; }
+    return enterApp();
+  }
+  if (data.session) await sb.auth.signOut().catch(() => {});
+  show('login'); $('u').focus();
+}
+start();
 </script>
 </body>
 </html>
