@@ -164,7 +164,36 @@ td.r{text-align:right;white-space:nowrap}
     <input id="p" name="password" type="password" autocomplete="current-password" required>
     <button type="submit" id="loginBtn">Log in</button>
     <div class="err" id="loginErr"></div>
+    <p class="small muted" style="text-align:center;margin:10px 0 0">Got an invite code? <button type="button" class="link" id="toSignup" style="color:var(--accent);font-weight:600;padding:0">Create an account</button></p>
   </form>
+</div>
+
+<!-- SIGN UP -->
+<div id="signup" class="hidden" style="min-height:100vh;display:grid;place-items:center;padding:16px">
+  <form class="card" id="signupForm" style="width:100%;max-width:360px" autocomplete="on">
+    <h1>Create your account</h1>
+    <p class="muted small" style="margin:4px 0 0">You need an invite code from the person who runs this site. Your budget is private: nobody else can see it.</p>
+    <label class="small muted" for="sCode" style="display:block;margin:12px 0 4px">Invite code</label>
+    <input id="sCode" autocapitalize="characters" autocomplete="off" spellcheck="false" required maxlength="12">
+    <label class="small muted" for="sUser" style="display:block;margin:12px 0 4px">Choose a username</label>
+    <input id="sUser" autocomplete="username" autocapitalize="none" spellcheck="false" required pattern="[A-Za-z0-9._\-]{3,20}" title="3 to 20 letters, numbers, dots, dashes or underscores">
+    <label class="small muted" for="sP1" style="display:block;margin:12px 0 4px">Password (at least 10 characters)</label>
+    <input id="sP1" type="password" autocomplete="new-password" minlength="10" required>
+    <input id="sP2" type="password" autocomplete="new-password" minlength="10" required placeholder="Repeat password" style="margin-top:8px">
+    <button type="submit" id="signupBtn" style="width:100%;margin-top:16px;padding:11px">Create account</button>
+    <button type="button" class="ghost" id="backLogin" style="width:100%;margin-top:8px">Back to log in</button>
+    <div class="err" id="signupErr"></div>
+  </form>
+</div>
+
+<!-- INVITES -->
+<div class="modal hidden" id="invModal" role="dialog" aria-modal="true" aria-labelledby="invTitle">
+  <div class="card">
+    <div class="row between"><h1 id="invTitle" style="font-size:19px">Invite someone</h1><button class="ghost" id="invClose">Close</button></div>
+    <p class="muted small">Each code works once. Send it with the link to this site; they tap "Create an account" and get their own private, empty budget.</p>
+    <form class="row" id="invForm" style="margin-top:8px"><input id="invNote" placeholder="Who is it for? (optional)" maxlength="40"><button type="submit" style="white-space:nowrap">New code</button></form>
+    <table id="invList"></table>
+  </div>
 </div>
 
 <!-- CHANGE PASSWORD -->
@@ -193,6 +222,7 @@ td.r{text-align:right;white-space:nowrap}
       <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
       <div class="menu hidden" id="menu" role="menu">
         <div class="who"><div>Username</div><b id="meUser"></b><div style="margin-top:8px">Email</div><b id="meEmail"></b></div>
+        <button role="menuitem" id="invMenu" class="hidden">Invite someone</button>
         <button role="menuitem" id="changePwd">Change password</button>
         <button role="menuitem" id="logout">Sign out</button>
       </div>
@@ -219,7 +249,7 @@ td.r{text-align:right;white-space:nowrap}
         <div class="full"><label>Note</label><input id="logNote" placeholder="optional"></div>
         <div class="full"><button type="submit" style="width:100%">Add</button></div>
       </form>
-      <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Supermarket shops go on Supermarket, which comes out of the 150 € you set aside. Income: log what you actually received. Must-pays: log what you actually paid; anything over the set amount counts as an extra (for Sanitas, log the full bill including appointments).</p>
+      <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Supermarket shops go on Supermarket, which comes out of the amount you set aside for it. Income: log what you actually received. Must-pays: log what you actually paid; anything over the set amount counts as an extra (for medical insurance, log the full bill including appointments).</p>
       <table id="logTable"></table>
       <div id="spendCal" class="hidden">
         <p id="spendHint" style="margin:14px 0 4px"></p>
@@ -314,7 +344,7 @@ let items = [], entries = [];
 let month = new Date(); month.setDate(1);
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
-function show(view) { for (const v of ['login', 'pwd', 'app']) $(v).classList.toggle('hidden', v !== view); }
+function show(view) { for (const v of ['login', 'signup', 'pwd', 'app']) $(v).classList.toggle('hidden', v !== view); }
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -356,12 +386,13 @@ $('menuBtn').onclick = async e => {
   const { data } = await sb.auth.getSession(); const u = data.session?.user;
   $('meUser').textContent = (u?.email || '').split('@')[0] || '—';
   $('meEmail').textContent = u?.user_metadata?.contact_email || 'Not added yet';
+  $('invMenu').classList.toggle('hidden', u?.app_metadata?.role !== 'owner');
   $('menu').classList.remove('hidden'); $('menuBtn').setAttribute('aria-expanded', 'true');
 };
 document.addEventListener('click', e => { if (!e.target.closest('.burger')) closeMenu(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 
-async function lock() { closeCal?.(); loans.rows = []; try { store?.removeItem(LAST_KEY); } catch {} await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
+async function lock() { closeCal?.(); $('invModal').classList.add('hidden'); loans.rows = []; try { store?.removeItem(LAST_KEY); } catch {} await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
 $('logout').onclick = () => { closeMenu(); lock(); };
 
 let lastActive = 0, idleTimer;
@@ -466,7 +497,7 @@ function renderSummary() {
   const gLeft = t.gigsIn + t.repaid - t.pocketsSpent - t.lent, gPlanLeft = t.gigsIn - t.pocketsPlan;
   fill($('sumGigs'),
     el('h3', {}, 'Side gigs'),
-    el('div', { class: 'muted small' }, 'Graphic design + teaching, pays the pockets'),
+    el('div', { class: 'muted small' }, 'Side income, pays the pockets'),
     el('div', { class: 'big', style: gLeft < 0 ? 'color:var(--bad)' : '' }, eur(gLeft)),
     el('div', { class: 'muted small' }, 'spending money left this month'),
     gLeft < 0 ? el('span', { class: 'status bad' }, 'Overspent by ' + eur(-gLeft)) : badge(gPlanLeft, t.pocketsPlan),
@@ -750,6 +781,55 @@ function renderSpendCal() {
     el('td', {}, byId[e.item_id]?.name || '—', e.note ? el('span', { class: 'muted small' }, ' · ' + e.note) : null),
     el('td', { class: 'r' }, '− ' + eur(e.amount)))));
 }
+
+/* ---------- sign up with invite ---------- */
+$('toSignup').onclick = () => { $('signupErr').textContent = ''; show('signup'); $('sCode').focus(); };
+$('backLogin').onclick = () => { show('login'); $('u').focus(); };
+$('signupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('signupErr'); err.textContent = '';
+  if ($('sP1').value !== $('sP2').value) { err.textContent = 'The passwords do not match.'; return; }
+  const username = $('sUser').value.trim().toLowerCase(), password = $('sP1').value;
+  $('signupBtn').disabled = true;
+  try {
+    const r = await fetch(SUPABASE_URL + '/functions/v1/signup', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+      body: JSON.stringify({ code: $('sCode').value.trim(), username, password }) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) { err.textContent = out.error || 'Could not create the account. Try again.'; return; }
+    const { error } = await sb.auth.signInWithPassword({ email: username + '@' + USER_DOMAIN, password });
+    if (error) { err.textContent = 'Account created. Please log in.'; show('login'); return; }
+    $('sCode').value = $('sUser').value = $('sP1').value = $('sP2').value = '';
+    toast('Welcome! Fill in the orange boxes to set up your budget.');
+    enterApp();
+  } catch { err.textContent = 'No connection. Try again.'; }
+  finally { $('signupBtn').disabled = false; }
+});
+
+/* ---------- invites (owner only) ---------- */
+async function loadInvites() {
+  const { data, error } = await sb.from('invites').select('*').order('created_at', { ascending: false });
+  if (error) return toast('Could not load invites: ' + error.message);
+  $('invList').replaceChildren(...(data.length ? data.map(i => el('tr', {},
+    el('td', {}, el('b', { style: 'font-family:ui-monospace,monospace;letter-spacing:.06em' }, i.code), i.note ? el('div', { class: 'muted small' }, i.note) : null),
+    el('td', { class: 'small' }, i.used_at ? el('span', { class: 'tag' }, 'Used') : el('span', { class: 'tag ph' }, 'Not used yet')),
+    el('td', { class: 'r' }, i.used_at ? null : el('button', { class: 'ghost', style: 'padding:5px 10px;font-size:13px', onclick: async () => {
+      const text = 'Your invite code for my budget site: ' + i.code + '\n' + location.origin + location.pathname;
+      try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Code: ' + i.code); }
+    } }, 'Copy'), i.used_at ? null : el('button', { class: 'link', 'aria-label': 'Delete code', onclick: async () => {
+      if (!confirm('Delete code ' + i.code + '?')) return;
+      const { error } = await sb.from('invites').delete().eq('code', i.code); if (error) return toast(error.message); loadInvites();
+    } }, '✕'))))
+    : [el('tr', {}, el('td', { class: 'muted small' }, 'No codes yet.'))]));
+}
+$('invMenu').onclick = () => { closeMenu(); $('invModal').classList.remove('hidden'); loadInvites(); };
+$('invClose').onclick = () => $('invModal').classList.add('hidden');
+$('invModal').addEventListener('click', e => { if (e.target.id === 'invModal') $('invModal').classList.add('hidden'); });
+$('invForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const { error } = await sb.from('invites').insert({ note: $('invNote').value.trim() || null });
+  if (error) return toast('Could not create a code: ' + error.message);
+  $('invNote').value = ''; loadInvites();
+});
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
 $('prevM').onclick = () => setMonth(-1);
