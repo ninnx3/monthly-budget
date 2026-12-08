@@ -326,7 +326,7 @@ td.r{text-align:right;white-space:nowrap}
         </div></div>
       <form class="logform" id="logForm">
         <div class="full"><label>For</label><select id="logItem" required></select></div>
-        <div><label>Amount €</label><input id="logAmt" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+        <div><label>Amount €</label><input id="logAmt" type="text" inputmode="decimal" autocomplete="off" class="dec" required></div>
         <div><label>Date</label><input id="logDate" type="date" required></div>
         <div class="full hidden" id="personWrap"><label for="logPerson">Person</label><input id="logPerson" list="peopleList" autocomplete="off" placeholder="Who?"><datalist id="peopleList"></datalist></div>
         <div class="full"><label>Note</label><input id="logNote" placeholder="optional"></div>
@@ -426,16 +426,16 @@ td.r{text-align:right;white-space:nowrap}
     <div class="row between"><h1 id="calTitle" style="font-size:19px"></h1><button class="ghost" id="calClose" aria-label="Close">Close</button></div>
     <div class="row between" style="margin-top:10px;flex-wrap:wrap">
       <div class="month"><button class="ghost" id="calPrev" aria-label="Previous month">‹</button><span id="calMonthLabel"></span><button class="ghost" id="calNext" aria-label="Next month">›</button></div>
-      <label class="row small muted" style="gap:6px">Rate €/h <input id="calRate" type="number" step="0.5" min="0" inputmode="decimal" style="width:80px"></label>
+      <label class="row small muted" style="gap:6px">Rate €/h <input id="calRate" type="text" inputmode="decimal" autocomplete="off" class="dec" style="width:80px"></label>
     </div>
     <div class="cal" id="calGrid"></div>
     <p class="muted small" style="margin:6px 0 0">Green = a day you got paid, with the amount. Hours show under the date. Tap a day to edit it.</p>
     <div class="calsum" id="calSum"></div>
     <form class="dayed hidden" id="dayEd">
       <div class="full"><b id="dayEdTitle"></b></div>
-      <div><label for="dHours">Hours worked</label><input id="dHours" type="number" step="0.25" min="0" inputmode="decimal" placeholder="0"></div>
+      <div><label for="dHours">Hours worked</label><input id="dHours" type="text" inputmode="decimal" autocomplete="off" class="dec" placeholder="0"></div>
       <div><label>Earned</label><div id="dEarned" style="padding:9px 0;font-weight:600"></div></div>
-      <div class="full"><label for="dPay">Payment received this day €</label><input id="dPay" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0"></div>
+      <div class="full"><label for="dPay">Payment received this day €</label><input id="dPay" type="text" inputmode="decimal" autocomplete="off" class="dec" placeholder="0"></div>
       <div class="full row"><button type="submit" style="flex:1">Save day</button><button type="button" class="ghost" id="dCancel">Cancel</button></div>
     </form>
   </div>
@@ -458,7 +458,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: !!
 
 const $ = id => document.getElementById(id);
 const eur = n => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
-const num = v => Math.round((parseFloat(v) || 0) * 100) / 100;
+const toNum = v => { if (typeof v === 'number') return v; let t = String(v ?? '').replace(/[\s€]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); };
+const num = v => Math.round((toNum(v) || 0) * 100) / 100;
+const decStr = v => String(v).replace('.', ',');
 const KINDS = { income: 'Income', must: 'Must-pays', saving: 'Savings', pocket: 'Pockets' };
 
 let items = [], entries = [];
@@ -654,7 +656,7 @@ function renderList(kind) {
   list.replaceChildren(...items.filter(i => i.kind === kind).map(it => {
     const name = el('input', { value: it.name, 'aria-label': 'Name' });
     name.onchange = () => name.value.trim() && saveItem(it, { name: name.value.trim() });
-    const amt = el('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', value: it.placeholder ? '' : num(it.amount), placeholder: 'set', class: it.placeholder ? 'ph' : '', 'aria-label': 'Amount for ' + it.name });
+    const amt = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: it.placeholder ? '' : decStr(num(it.amount)), placeholder: 'set', class: it.placeholder ? 'ph' : '', 'aria-label': 'Amount for ' + it.name });
     amt.onchange = () => { amt.classList.remove('ph'); saveItem(it, { amount: num(amt.value), placeholder: amt.value === '' }); if (amt.value === '') amt.classList.add('ph'); renderList(kind); };
     const meta = [];
     if (kind === 'income') {
@@ -732,6 +734,7 @@ async function delEntry(e) {
 
 $('logForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if (!(num($('logAmt').value) > 0)) { $('logAmt').focus(); return toast('Type an amount, like 12,50'); }
   const row = { item_id: $('logItem').value, amount: num($('logAmt').value), spent_on: $('logDate').value, note: $('logNote').value.trim() || null };
   if (isLoanItem(row.item_id)) {
     row.person = $('logPerson').value.trim().replace(/\s+/g, ' ');
@@ -755,7 +758,7 @@ const calEnd = m => new Date(m.getFullYear(), m.getMonth() + 1, 0);
 async function openCal(it) {
   cal = { item: it, month: new Date(month), work: [], pays: [], sel: null };
   $('calTitle').textContent = it.name;
-  $('calRate').value = it.rate != null ? num(it.rate) : '';
+  $('calRate').value = it.rate != null ? decStr(num(it.rate)) : '';
   $('calModal').classList.remove('hidden');
   await loadCal();
 }
@@ -796,8 +799,8 @@ function renderCal() {
 function editDay(d) {
   cal.sel = d; const x = dayData(d);
   $('dayEdTitle').textContent = new Date(d + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('dHours').value = x.w ? num(x.w.hours) : '';
-  $('dPay').value = x.paid ? x.paid : '';
+  $('dHours').value = x.w ? decStr(num(x.w.hours)) : '';
+  $('dPay').value = x.paid ? decStr(x.paid) : '';
   $('dayEd').classList.remove('hidden'); updEarned(); renderCal();
   $('dHours').focus();
 }
@@ -1112,7 +1115,7 @@ function projSeries(months) {
 function renderProj() {
   $('spanSeg').replaceChildren(...[1, 2, 5, 10].map(n => el('button', { type: 'button', 'aria-pressed': String(span === n), onclick: () => { span = n; try { localStorage.setItem('budget-span', n); } catch {} renderProj(); } }, n + (n === 1 ? ' year' : ' years'))));
   const sav = items.filter(i => i.kind === 'saving');
-  const inp = (it, field, step, ph) => { const x = el('input', { type: 'number', step, min: '0', inputmode: 'decimal', value: it[field] != null ? num(it[field]) : '', placeholder: ph, 'aria-label': field + ' ' + it.name });
+  const inp = (it, field, step, ph) => { const x = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: it[field] != null ? decStr(num(it[field])) : '', placeholder: ph, 'aria-label': field + ' ' + it.name });
     x.onchange = async () => { await saveItem(it, { [field]: x.value === '' ? null : num(x.value) }); drawProj(); }; return x; };
   $('projAccts').replaceChildren(el('tr', {}, el('th', {}, 'Account'), el('th', {}, 'Balance now €'), el('th', {}, 'Monthly €'), el('th', {}, '% per year'), el('th', {}, 'Tax on interest %')),
     ...sav.map(it => el('tr', {}, el('td', { class: 'acct' }, it.name), el('td', { 'data-l': 'Balance now €' }, inp(it, 'balance', '0.01', '0')), el('td', { class: 'r', 'data-l': 'Monthly' }, eur(it.amount)), el('td', { 'data-l': '% per year' }, inp(it, 'rate', '0.1', '0')), el('td', { 'data-l': 'Tax on interest %' }, inp(it, 'tax_pct', '1', '0')))));
