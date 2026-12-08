@@ -132,8 +132,10 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .hero{margin:14px 0 4px}.hero .big{margin:0}
 .hero mark{background:var(--oj);color:var(--charcoal);border-radius:6px;padding:1px 7px;font-weight:700}
 #projAccts input{padding:6px 8px;width:100%;text-align:right}
-#projAccts th{font-size:12px;color:var(--muted);font-weight:500;text-align:right;padding:4px}
+#projAccts th{font-size:11.5px;line-height:1.2;color:var(--muted);font-weight:500;text-align:right;padding:4px}
 #projAccts th:first-child{text-align:left}
+@media (max-width:600px){#projAccts tr:first-child{display:none}#projAccts tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line)}
+#projAccts td{border:0;padding:0}#projAccts td.acct{grid-column:1/-1;font-weight:600}#projAccts td[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--muted);text-align:left;margin-bottom:2px}#projAccts td.r{text-align:left;align-self:end;padding-bottom:8px}}
 /* calendar modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:10}
 .modal .card{width:100%;max-width:560px;max-height:calc(100vh - 24px);overflow:auto}
@@ -336,7 +338,7 @@ td.r{text-align:right;white-space:nowrap}
         <div class="legend"><span><i style="background:var(--c1)"></i>What you put in</span><span><i style="background:var(--c2)"></i>Interest &amp; growth</span></div>
         <div class="fig" id="projFig"><svg aria-label="Savings forecast"></svg><div class="tip hidden"></div></div>
         <table id="projAccts" style="margin-top:12px"></table>
-        <p class="muted small" style="margin:8px 0 0">Returns are your own estimate, not a promise: investments like MyInvestor go up and down. Update "Balance now" every so often to keep the forecast honest.</p>
+        <p class="muted small" style="margin:8px 0 0">Returns are your own estimate, not a promise: investments like MyInvestor go up and down. Tax: accounts that pay interest monthly (like Trade Republic) withhold 19% each month; index funds are only taxed when you sell, so leave their tax at 0 here. Update "Balance now" every so often to keep the forecast honest.</p>
       </div>
     </div>
 
@@ -942,10 +944,11 @@ function drawTrend() {
 
 /* savings forecast */
 function projSeries(months) {
-  const acc = items.filter(i => i.kind === 'saving').map(i => ({ bal: num(i.balance), put: num(i.balance), m: num(i.amount), r: num(i.rate) / 100 / 12 }));
-  const pts = [{ t: 0, put: acc.reduce((s, a) => s + a.put, 0), tot: acc.reduce((s, a) => s + a.bal, 0) }];
-  for (let t = 1; t <= months; t++) { for (const a of acc) { a.bal = a.bal * (1 + a.r) + a.m; a.put += a.m; }
-    pts.push({ t, put: acc.reduce((s, a) => s + a.put, 0), tot: acc.reduce((s, a) => s + a.bal, 0) }); }
+  const acc = items.filter(i => i.kind === 'saving').map(i => ({ bal: num(i.balance), put: num(i.balance), m: num(i.amount), r: num(i.rate) / 100 / 12, tax: num(i.tax_pct) / 100 }));
+  let gross = 0, tax = 0;
+  const pts = [{ t: 0, put: acc.reduce((s, a) => s + a.put, 0), tot: acc.reduce((s, a) => s + a.bal, 0), gross: 0, tax: 0 }];
+  for (let t = 1; t <= months; t++) { for (const a of acc) { const g = a.bal * a.r, tx = g * a.tax; gross += g; tax += tx; a.bal += g - tx + a.m; a.put += a.m; }
+    pts.push({ t, put: acc.reduce((s, a) => s + a.put, 0), tot: acc.reduce((s, a) => s + a.bal, 0), gross, tax }); }
   return pts;
 }
 function renderProj() {
@@ -953,15 +956,18 @@ function renderProj() {
   const sav = items.filter(i => i.kind === 'saving');
   const inp = (it, field, step, ph) => { const x = el('input', { type: 'number', step, min: '0', inputmode: 'decimal', value: it[field] != null ? num(it[field]) : '', placeholder: ph, 'aria-label': field + ' ' + it.name });
     x.onchange = async () => { await saveItem(it, { [field]: x.value === '' ? null : num(x.value) }); drawProj(); }; return x; };
-  $('projAccts').replaceChildren(el('tr', {}, el('th', {}, 'Account'), el('th', {}, 'Balance now €'), el('th', {}, 'Monthly €'), el('th', {}, '% per year')),
-    ...sav.map(it => el('tr', {}, el('td', {}, it.name), el('td', {}, inp(it, 'balance', '0.01', '0')), el('td', { class: 'r' }, eur(it.amount)), el('td', {}, inp(it, 'rate', '0.1', '0')))));
+  $('projAccts').replaceChildren(el('tr', {}, el('th', {}, 'Account'), el('th', {}, 'Balance now €'), el('th', {}, 'Monthly €'), el('th', {}, '% per year'), el('th', {}, 'Tax on interest %')),
+    ...sav.map(it => el('tr', {}, el('td', { class: 'acct' }, it.name), el('td', { 'data-l': 'Balance now €' }, inp(it, 'balance', '0.01', '0')), el('td', { class: 'r', 'data-l': 'Monthly' }, eur(it.amount)), el('td', { 'data-l': '% per year' }, inp(it, 'rate', '0.1', '0')), el('td', { 'data-l': 'Tax on interest %' }, inp(it, 'tax_pct', '1', '0')))));
   drawProj();
 }
 function drawProj() {
   const months = span * 12, pts = projSeries(months), end = pts[pts.length - 1], growth = end.tot - end.put;
   $('projHero').replaceChildren(el('div', { class: 'muted small' }, 'In ' + span + (span === 1 ? ' year' : ' years') + ' you could have'),
     el('div', { class: 'big', style: 'font-size:clamp(28px,7vw,40px)' }, eur(end.tot)),
-    el('div', { class: 'small' }, eur(end.put) + ' you put in', growth > 0.5 ? [' + ', el('mark', {}, eur(growth) + ' growth')] : ' (add a % per year below to see growth)'));
+    el('div', { class: 'small' }, eur(end.put) + ' you put in', growth > 0.5 ? [' + ', el('mark', {}, eur(growth) + ' growth'), end.tax > 0.5 ? el('span', { class: 'muted' }, ' (' + eur(end.gross) + ' interest − ' + eur(end.tax) + ' tax)') : null] : ' (add a % per year below to see growth)'),
+    (() => { const first = items.filter(i => i.kind === 'saving' && num(i.rate) > 0).map(i => { const g = num(i.balance) * num(i.rate) / 100 / 12, tx = g * num(i.tax_pct) / 100;
+      return g > 0.005 ? i.name + ': ' + (tx > 0.005 ? eur(g) + ' interest − ' + eur(tx) + ' tax = ' + eur(g - tx) : eur(g) + ' growth') + ' this month' : null; }).filter(Boolean);
+      return first.length ? el('div', { class: 'muted small', style: 'margin-top:4px' }, first.join(' · ')) : null; })());
   const fig = $('projFig'), s = fig.querySelector('svg'), tip = fig.querySelector('.tip'), W = fig.clientWidth, H = fig.clientHeight;
   s.replaceChildren(); tip.classList.add('hidden'); if (!W) return;
   const L = 44, R = 10, T = 10, B = 24, max = niceMax(end.tot);
@@ -983,7 +989,7 @@ function drawProj() {
     cross.setAttribute('x1', x(t)); cross.setAttribute('x2', x(t)); dot.setAttribute('cx', x(t)); dot.setAttribute('cy', y(p.tot));
     cross.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
     const when = new Date(new Date().getFullYear(), new Date().getMonth() + t, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-    tip.replaceChildren(el('b', {}, when), el('div', {}, el('span', {}, 'Total'), el('b', {}, eur(p.tot))), el('div', {}, el('span', {}, 'Put in'), el('span', {}, eur(p.put))), el('div', {}, el('span', {}, 'Growth'), el('span', {}, eur(p.tot - p.put))));
+    tip.replaceChildren(el('b', {}, when), el('div', {}, el('span', {}, 'Total'), el('b', {}, eur(p.tot))), el('div', {}, el('span', {}, 'Put in'), el('span', {}, eur(p.put))), el('div', {}, el('span', {}, 'Growth (after tax)'), el('span', {}, eur(p.tot - p.put))), p.tax > 0.005 ? el('div', { class: 'muted' }, el('span', {}, 'Tax paid'), el('span', {}, eur(p.tax))) : null);
     placeTip(fig, tip, x(t), y(p.tot)); };
   hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
   hit.addEventListener('pointerleave', () => { tip.classList.add('hidden'); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
