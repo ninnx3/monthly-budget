@@ -277,7 +277,7 @@ td.r{text-align:right;white-space:nowrap}
         <div><label>Date</label><input id="logDate" type="date" required></div>
         <div class="full hidden" id="personWrap"><label for="logPerson">Person</label><input id="logPerson" list="peopleList" autocomplete="off" placeholder="Who?"><datalist id="peopleList"></datalist></div>
         <div class="full"><label>Note</label><input id="logNote" placeholder="optional"></div>
-        <div class="full"><button type="submit" style="width:100%">Add</button></div>
+        <div class="full"><button type="submit" id="logBtn" style="width:100%">Add</button></div>
       </form>
       <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Supermarket shops go on Supermarket, which comes out of the amount you set aside for it. Income: log what you actually received. Must-pays: log what you actually paid; anything over the set amount counts as an extra (for medical insurance, log the full bill including appointments).</p>
       <table id="logTable"></table>
@@ -513,7 +513,10 @@ document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addItem(b
 /* ---------- maths ---------- */
 const logged = id => entries.filter(e => e.item_id === id).reduce((s, e) => s + num(e.amount), 0);
 const hasLog = id => entries.some(e => e.item_id === id);
-function incomeValue(it) { return hasLog(it.id) ? logged(it.id) : num(it.amount); }
+// Income for the month: what's expected, unless more arrived. In a finished month, what actually arrived counts.
+const monthIsPast = () => { const n = new Date(); return month < new Date(n.getFullYear(), n.getMonth(), 1); };
+function incomeValue(it) { if (!hasLog(it.id)) return num(it.amount); return monthIsPast() ? logged(it.id) : Math.max(num(it.amount), logged(it.id)); }
+const incomeRecv = list => list.reduce((s, i) => s + logged(i.id), 0);
 const mustExtra = i => Math.max(0, logged(i.id) - num(i.amount));
 function totals() {
   const by = k => items.filter(i => i.kind === k);
@@ -529,7 +532,7 @@ function totals() {
   const lent = by('lend').reduce((s, i) => s + logged(i.id), 0);
   const repaid = by('repay').reduce((s, i) => s + logged(i.id), 0);
   const missing = items.filter(i => i.placeholder).length;
-  return { lent, repaid, salaryIn, gigsIn, musts, extras, savings, pocketsPlan, pocketsSpent, missing, salaryActual: salaryInc.some(i => hasLog(i.id)), gigsActual: gigInc.some(i => hasLog(i.id)) };
+  return { lent, repaid, salaryIn, gigsIn, musts, extras, savings, pocketsPlan, pocketsSpent, missing, salaryRecv: incomeRecv(salaryInc), gigsRecv: incomeRecv(gigInc) };
 }
 
 /* ---------- render ---------- */
@@ -555,7 +558,8 @@ function renderSummary() {
     el('div', { class: 'muted small' }, 'left after obligations'),
     badge(sLeft, sOut),
     el('div', { class: 'lines' },
-      el('div', {}, el('span', {}, 'Salary' + (t.salaryActual ? ' (received)' : ' (expected)')), el('b', {}, eur(t.salaryIn))),
+      el('div', {}, el('span', {}, 'Salary'), el('b', {}, eur(t.salaryIn))),
+      t.salaryRecv > 0 && t.salaryRecv < t.salaryIn - 0.004 ? el('div', { class: 'muted small' }, el('span', {}, eur(t.salaryRecv) + ' received, ' + eur(t.salaryIn - t.salaryRecv) + ' still to come')) : null,
       el('div', {}, el('span', {}, 'Must-pays'), el('span', {}, '− ' + eur(t.musts))),
       t.extras ? el('div', {}, el('span', {}, 'Extras this month'), el('span', {}, '− ' + eur(t.extras))) : null,
       el('div', {}, el('span', {}, 'Savings'), el('span', {}, '− ' + eur(t.savings))))
@@ -570,7 +574,8 @@ function renderSummary() {
     gLeft < 0 ? el('p', { class: 'small', style: 'margin:8px 0 0' }, 'You\'ve spent ' + eur(-gLeft) + ' more than your side gigs brought in this month, so that money came out of your salary or savings.') : null,
     gLeft >= 0 && t.pocketsPlan === 0 ? el('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Tip: set a monthly budget on each pocket so you get a warning before you overspend.') : null,
     el('div', { class: 'lines' },
-      el('div', {}, el('span', {}, 'Gig income' + (t.gigsActual ? ' (received)' : ' (expected)')), el('b', {}, eur(t.gigsIn))),
+      el('div', {}, el('span', {}, 'Gig income'), el('b', {}, eur(t.gigsIn))),
+      t.gigsRecv > 0 && t.gigsRecv < t.gigsIn - 0.004 ? el('div', { class: 'muted small' }, el('span', {}, eur(t.gigsRecv) + ' received, ' + eur(t.gigsIn - t.gigsRecv) + ' still to come')) : null,
       el('div', {}, el('span', {}, 'Pocket budgets'), el('span', {}, '− ' + eur(t.pocketsPlan))),
       el('div', {}, el('span', {}, 'Spent from pockets'), el('span', {}, '− ' + eur(t.pocketsSpent))),
       t.lent ? el('div', {}, el('span', {}, 'Lent out this month'), el('span', {}, '− ' + eur(t.lent))) : null,
@@ -591,7 +596,7 @@ function renderList(kind) {
       const sel = el('select', { style: 'width:auto;padding:2px 6px;font-size:12px' }, el('option', { value: 'salary' }, 'Salary'), el('option', { value: 'gig' }, 'Side gig'));
       sel.value = it.source || 'gig'; sel.onchange = () => saveItem(it, { source: sel.value });
       meta.push(sel, el('button', { class: 'ghost', style: 'padding:3px 10px;font-size:12px', onclick: () => openCal(it) }, 'Calendar & hours'));
-      if (hasLog(it.id)) meta.push(el('span', {}, 'Received this month: ' + eur(logged(it.id))));
+      if (hasLog(it.id)) meta.push(el('span', {}, 'Received this month: ' + eur(logged(it.id)) + (num(it.amount) > logged(it.id) && !monthIsPast() ? ' of ' + eur(it.amount) + ' expected' : '')));
     }
     if (kind === 'must' && (it.tracks_budget || hasLog(it.id))) {
       const spent = logged(it.id), plan = num(it.amount), pct = plan ? Math.min(100, spent / plan * 100) : (spent ? 100 : 0);
@@ -769,7 +774,13 @@ let loans = { rows: [], people() {
   }
   return [...m.values()].sort((a, b) => (b.lent - b.back) - (a.lent - a.back));
 } };
-function syncPerson() {
+function syncKind() {
+  const kind = items.find(i => i.id === $('logItem').value)?.kind, isIn = kind === 'income' || kind === 'repay';
+  $('logBtn').textContent = isIn ? '+ Add money received' : kind === 'saving' ? 'Add to savings' : '− Add expense';
+  $('logBtn').style.background = isIn ? 'var(--brand)' : kind === 'saving' ? 'var(--cotton)' : 'var(--c2)';
+}
+$('logItem').addEventListener('change', syncKind);
+function syncPerson() { syncKind();
   const kind = items.find(i => i.id === $('logItem').value)?.kind;
   $('personWrap').classList.toggle('hidden', !['lend', 'repay'].includes(kind));
   $('logPerson').placeholder = kind === 'repay' ? 'Who paid you back?' : 'Who did you lend to?';
@@ -982,7 +993,7 @@ async function loadTrend() {
       if (i.kind === 'must') must += Math.max(num(i.amount), sumFor(i.id));
       else if (i.kind === 'saving') save += num(i.amount);
       else if (i.kind === 'pocket' || i.kind === 'lend') spend += sumFor(i.id);
-      else if (i.kind === 'income') inc += es.some(e => e.item_id === i.id) ? sumFor(i.id) : num(i.amount);
+      else if (i.kind === 'income') inc += !es.some(e => e.item_id === i.id) ? num(i.amount) : k > 0 || monthIsPast() ? sumFor(i.id) : Math.max(num(i.amount), sumFor(i.id));
       else if (i.kind === 'repay') inc += sumFor(i.id);
     }
     trendData.push({ label: d.toLocaleDateString('en-GB', { month: 'short' }), full: d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), must, spend, save, inc });
