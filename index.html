@@ -516,7 +516,7 @@ $('logForm').addEventListener('submit', async e => {
   $('logAmt').value = ''; $('logNote').value = ''; $('logPerson').value = ''; toast('Added');
   if (row.person) loadLoans();
   const d = new Date(row.spent_on + 'T00:00');
-  if (d.getMonth() !== month.getMonth() || d.getFullYear() !== month.getFullYear()) { month = new Date(d.getFullYear(), d.getMonth(), 1); }
+  if (d.getMonth() !== month.getMonth() || d.getFullYear() !== month.getFullYear()) toast('Added to ' + d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + '. Use the month arrows to see it.');
   loadEntries();
 });
 
