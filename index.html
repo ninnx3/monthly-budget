@@ -114,6 +114,9 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .cal button.d.spent{background:color-mix(in srgb,var(--bad) calc(var(--h)*85%),var(--bg));border-color:transparent}
 .cal button.d.spent.hot{color:#fff}
 .cal button.d.spent .pay{font-weight:600}
+.section .head{gap:6px 12px;flex-wrap:wrap}
+#logTable td:first-child,#spendDay td:first-child{white-space:nowrap}
+@media (max-width:640px){input,select{font-size:16px}.item{grid-template-columns:minmax(0,1fr) 104px auto}}
 /* calendar modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:10}
 .modal .card{width:100%;max-width:560px;max-height:calc(100vh - 24px);overflow:auto}
