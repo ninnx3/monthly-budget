@@ -119,7 +119,10 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 @media (max-width:640px){input,select{font-size:16px}.item{grid-template-columns:minmax(0,1fr) 104px auto}}
 /* charts: brand palette */
 :root{--c1:#9a5ff9;--c2:#ff715b;--c3:#1bd5ac;--oj:#f2bb05;--cotton:#e9e6ff;--charcoal:#3d4648}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.duo{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.duo svg{width:min(260px,100%);height:auto;flex:none}.duoleg{display:grid;gap:12px;min-width:170px}
+#ringSvg text{fill:var(--muted)}
+@media (max-width:600px){#viz .head .seg{display:grid;grid-template-columns:1fr 1fr;width:100%}.duoleg{grid-template-columns:1fr 1fr;width:100%}.duo svg{margin:0 auto}}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{background:transparent;color:var(--muted);border-radius:0;padding:7px 12px;font-weight:500;font-size:13px}
 .seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--cotton);color:var(--charcoal);font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:6px 0}
@@ -320,10 +323,21 @@ td.r{text-align:right;white-space:nowrap}
     <div class="card section" id="viz">
       <div class="head"><h2>Your money, visualised</h2>
         <div class="seg" role="tablist">
-          <button type="button" role="tab" id="tabTrend" aria-selected="true">Monthly pattern</button>
+          <button type="button" role="tab" id="tabRing" aria-selected="true">Ring</button>
+          <button type="button" role="tab" id="tabSq" aria-selected="false">100 squares</button>
+          <button type="button" role="tab" id="tabTrend" aria-selected="false">Monthly pattern</button>
           <button type="button" role="tab" id="tabProj" aria-selected="false">Savings forecast</button>
         </div></div>
-      <div id="paneTrend">
+      <div id="paneRing">
+        <p id="ringHead" style="margin:0 0 12px"></p>
+        <div class="duo"><svg id="ringSvg" viewBox="0 0 260 260" role="img" aria-label="Ring chart of this month"></svg><div id="ringLeg" class="duoleg"></div></div>
+      </div>
+      <div id="paneSq" class="hidden">
+        <p id="sqHead" style="margin:0 0 4px"></p>
+        <p id="sqSub" class="muted small" style="margin:0 0 12px"></p>
+        <div class="duo"><svg id="sqSvg" viewBox="0 0 256 256" role="img" aria-label="100 squares chart of this month"></svg><div id="sqLeg" class="duoleg"></div></div>
+      </div>
+      <div id="paneTrend" class="hidden">
         <p id="trendHead" style="margin:0 0 8px"></p>
         <div class="legend"><span><i style="background:var(--c1)"></i>Must-pays</span><span><i style="background:var(--c2)"></i>Spending &amp; loans</span><span><i style="background:var(--c3)"></i>Savings</span><span><i class="tick"></i>Income</span></div>
         <div class="fig" id="trendFig"><svg aria-label="Monthly money going out compared with income"></svg><div class="tip hidden"></div></div>
@@ -514,7 +528,7 @@ function totals() {
 function renderAll() {
   $('monthLabel').textContent = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   for (const k of Object.keys(KINDS)) renderList(k);
-  renderSummary(); renderLog();
+  renderSummary(); renderLog(); if (vizTab === 'ring') drawRing(); if (vizTab === 'squares') drawSquares();
 }
 
 function badge(left, planned) {
@@ -880,11 +894,69 @@ const NS = 'http://www.w3.org/2000/svg';
 const sv = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
 const short = n => Math.abs(n) >= 1000 ? (Math.round(n / 100) / 10).toLocaleString('es-ES') + 'k' : String(Math.round(n));
 function niceMax(v) { if (v <= 0) return 100; const st = v / 4, p = 10 ** Math.floor(Math.log10(st)), m = st / p; return 4 * (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
-let vizTab = 'trend', trendData = [], span = 5;
-try { span = +localStorage.getItem('budget-span') || 5; } catch {}
-function setTab(t) { vizTab = t; $('tabTrend').setAttribute('aria-selected', t === 'trend'); $('tabProj').setAttribute('aria-selected', t === 'proj');
-  $('paneTrend').classList.toggle('hidden', t !== 'trend'); $('paneProj').classList.toggle('hidden', t !== 'proj'); t === 'trend' ? drawTrend() : renderProj(); }
-$('tabTrend').onclick = () => setTab('trend'); $('tabProj').onclick = () => setTab('proj');
+let vizTab = 'ring', trendData = [], span = 5;
+try { span = +localStorage.getItem('budget-span') || 5; vizTab = localStorage.getItem('budget-viz') || 'ring'; if (!['ring', 'squares', 'trend', 'proj'].includes(vizTab)) vizTab = 'ring'; } catch {}
+const drawViz = () => vizTab === 'ring' ? drawRing() : vizTab === 'squares' ? drawSquares() : vizTab === 'trend' ? drawTrend() : drawProj();
+function setTab(t) { vizTab = t; try { localStorage.setItem('budget-viz', t); } catch {}
+  for (const [k, id] of [['ring', 'Ring'], ['squares', 'Sq'], ['trend', 'Trend'], ['proj', 'Proj']]) { $('tab' + id).setAttribute('aria-selected', String(t === k)); $('pane' + id).classList.toggle('hidden', t !== k); }
+  t === 'proj' ? renderProj() : drawViz(); }
+$('tabRing').onclick = () => setTab('ring'); $('tabSq').onclick = () => setTab('squares'); $('tabTrend').onclick = () => setTab('trend'); $('tabProj').onclick = () => setTab('proj');
+
+/* this month: ring + 100 squares */
+function monthParts() {
+  const t = totals();
+  const must = items.filter(i => i.kind === 'must').reduce((s, i) => s + Math.max(num(i.amount), logged(i.id)), 0);
+  const inc = t.salaryIn + t.gigsIn + t.repaid, spend = t.pocketsSpent + t.lent, out = t.savings + must + spend, left = inc - out;
+  const parts = [['Savings', t.savings, 'var(--c3)'], ['Must-pays', must, 'var(--c1)'], ['Spending & loans', spend, 'var(--c2)']];
+  if (left > 0.004) parts.push(['Left over', left, 'var(--oj)']);
+  return { parts: parts.filter(p => p[1] > 0.004), inc, out, left, base: Math.max(inc, out) };
+}
+function partsLegend(id, parts, base, fmt) {
+  $(id).replaceChildren(...parts.map(([n, v, c], i) => el('div', {},
+    el('div', { style: 'font-size:22px;font-weight:700;line-height:1.2' }, el('i', { style: 'display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:' + c }), fmt(v, i)),
+    el('div', { class: 'muted small' }, n + ' · ' + eur(v)))));
+}
+function monthHead(id, d) {
+  const m = month.toLocaleDateString('en-GB', { month: 'long' });
+  $(id).replaceChildren(...(d.inc || d.out ? [m + ': ', el('b', {}, eur(d.inc)), ' came in, ', el('b', {}, eur(d.out)), ' went out. ',
+    d.left >= 0 ? el('span', {}, eur(d.left) + ' left over.') : el('span', { style: 'color:var(--bad);font-weight:600' }, eur(-d.left) + ' more than came in.')] : [el('span', { class: 'muted' }, 'Nothing to show for this month yet.')]));
+}
+function drawRing() {
+  const d = monthParts(), s = $('ringSvg'); monthHead('ringHead', d); s.replaceChildren();
+  partsLegend('ringLeg', d.parts, d.base, v => Math.round(v / d.base * 100) + '%');
+  if (!d.base) return;
+  const cx = 130, cy = 130, R = 122, r = 82, gapA = d.parts.length > 1 ? 0.025 : 0; let a = -Math.PI / 2;
+  const pt = (rr, ang) => (cx + rr * Math.cos(ang)).toFixed(2) + ',' + (cy + rr * Math.sin(ang)).toFixed(2);
+  for (const [n, v, c] of d.parts) {
+    const sweep = v / d.base * 2 * Math.PI, b = a + sweep - gapA;
+    if (sweep >= 2 * Math.PI - 1e-6) { s.append(sv('circle', { cx, cy, r: (R + r) / 2, fill: 'none', stroke: c, 'stroke-width': R - r })); }
+    else if (b > a) { const lg = b - a > Math.PI ? 1 : 0;
+      const path = sv('path', { d: `M${pt(R, a)} A${R},${R} 0 ${lg} 1 ${pt(R, b)} L${pt(r, b)} A${r},${r} 0 ${lg} 0 ${pt(r, a)} Z`, fill: c });
+      const tt = sv('title'); tt.textContent = n + ': ' + eur(v); path.append(tt); s.append(path); }
+    a += sweep;
+  }
+  if (d.left < 0) { // over: grey remainder isn't possible; mark the overflow arc
+    const t = sv('text', { x: cx, y: cy - 4, 'text-anchor': 'middle', style: 'font-size:26px;font-weight:700;fill:var(--bad)' }); t.textContent = '−' + Math.round(-d.left) + ' €';
+    const t2 = sv('text', { x: cx, y: cy + 18, 'text-anchor': 'middle', style: 'font-size:12px' }); t2.textContent = 'more than came in'; s.append(t, t2);
+  } else {
+    const t = sv('text', { x: cx, y: cy - 4, 'text-anchor': 'middle', style: 'font-size:28px;font-weight:700;fill:var(--ink)' }); t.textContent = Math.round(d.left) + ' €';
+    const t2 = sv('text', { x: cx, y: cy + 18, 'text-anchor': 'middle', style: 'font-size:12px' }); t2.textContent = 'left of ' + eur(d.inc).replace(',00', ''); s.append(t, t2);
+  }
+}
+function drawSquares() {
+  const d = monthParts(), s = $('sqSvg'); monthHead('sqHead', d); s.replaceChildren();
+  const per = d.base / 100;
+  $('sqSub').textContent = d.base ? 'Each square is about ' + eur(per).replace(',00', '') + (d.left < 0 ? ' of what went out this month.' : ' of what came in this month.') : '';
+  // largest-remainder rounding so squares add up to 100
+  const raw = d.parts.map(p => p[1] / (d.base || 1) * 100), cnt = raw.map(Math.floor);
+  let rest = (d.base ? 100 : 0) - cnt.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (rest > 0) { cnt[i]++; rest--; } });
+  partsLegend('sqLeg', d.parts, d.base, (v, i) => cnt[i] + (cnt[i] === 1 ? ' square' : ' squares'));
+  let i = 0;
+  d.parts.forEach(([n, v, c], j) => { for (let q = 0; q < cnt[j]; q++, i++) {
+    const r = sv('rect', { x: (i % 10) * 26, y: Math.floor(i / 10) * 26, width: 22, height: 22, rx: 5, fill: c }); const tt = sv('title'); tt.textContent = n + ': ' + eur(v); r.append(tt); s.append(r); } });
+  for (; i < 100 && d.base; i++) s.append(sv('rect', { x: (i % 10) * 26, y: Math.floor(i / 10) * 26, width: 22, height: 22, rx: 5, fill: 'var(--line)' }));
+}
 
 async function loadTrend() {
   const start = new Date(month.getFullYear(), month.getMonth() - 5, 1), end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
@@ -909,6 +981,7 @@ async function loadTrend() {
   }
   if (vizTab === 'trend') drawTrend();
 }
+
 function placeTip(fig, tip, x, y) { tip.classList.remove('hidden'); const W = fig.clientWidth; tip.style.left = Math.min(Math.max(0, x + 12), W - tip.offsetWidth) + 'px'; tip.style.top = Math.max(0, y - tip.offsetHeight - 8) + 'px'; }
 function drawTrend() {
   const fig = $('trendFig'), s = fig.querySelector('svg'), tip = fig.querySelector('.tip'), W = fig.clientWidth, H = fig.clientHeight;
@@ -994,7 +1067,7 @@ function drawProj() {
   hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
   hit.addEventListener('pointerleave', () => { tip.classList.add('hidden'); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
 }
-const vizRO = new ResizeObserver(() => vizTab === 'trend' ? drawTrend() : drawProj());
+const vizRO = new ResizeObserver(drawViz);
 vizRO.observe($('trendFig')); vizRO.observe($('projFig'));
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
@@ -1013,6 +1086,7 @@ async function start() {
   show('login'); $('u').focus();
 }
 setView(view);
+setTab(vizTab);
 start();
 </script>
 </body>
