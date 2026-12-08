@@ -107,6 +107,13 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .loan details{font-size:13px;color:var(--muted)}
 .loan details summary{cursor:pointer}
 .loan.done .top b{color:var(--accent)}
+.viewtog{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.viewtog button{background:transparent;color:var(--muted);padding:7px 10px;border-radius:0;display:grid;place-items:center}
+.viewtog button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink)}
+.heat{display:inline-block;width:14px;height:14px;border-radius:4px;background:color-mix(in srgb,var(--bad) calc(var(--h)*85%),var(--bg))}
+.cal button.d.spent{background:color-mix(in srgb,var(--bad) calc(var(--h)*85%),var(--bg));border-color:transparent}
+.cal button.d.spent.hot{color:#fff}
+.cal button.d.spent .pay{font-weight:600}
 /* calendar modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:10}
 .modal .card{width:100%;max-width:560px;max-height:calc(100vh - 24px);overflow:auto}
@@ -196,7 +203,11 @@ td.r{text-align:right;white-space:nowrap}
     </div>
 
     <div class="card section">
-      <div class="head"><h2>Add an expense or income</h2></div>
+      <div class="head"><h2>Add an expense or income</h2>
+        <div class="viewtog" role="group" aria-label="View">
+          <button type="button" id="vList" aria-label="List view" title="List"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="2" y="3" width="14" height="2" rx="1"/><rect x="2" y="8" width="14" height="2" rx="1"/><rect x="2" y="13" width="14" height="2" rx="1"/></svg></button>
+          <button type="button" id="vCal" aria-label="Calendar view" title="Calendar"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="2" y="2" width="6" height="6" rx="1.5"/><rect x="10" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="10" width="6" height="6" rx="1.5"/><rect x="10" y="10" width="6" height="6" rx="1.5"/></svg></button>
+        </div></div>
       <form class="logform" id="logForm">
         <div class="full"><label>For</label><select id="logItem" required></select></div>
         <div><label>Amount €</label><input id="logAmt" type="number" step="0.01" min="0" inputmode="decimal" required></div>
@@ -207,6 +218,12 @@ td.r{text-align:right;white-space:nowrap}
       </form>
       <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Income: log what you actually received. Must-pays: log extras, like a Sanitas appointment.</p>
       <table id="logTable"></table>
+      <div id="spendCal" class="hidden">
+        <p id="spendHint" style="margin:14px 0 4px"></p>
+        <div class="cal" id="spendGrid"></div>
+        <div class="muted small" style="margin-top:6px;display:flex;align-items:center;gap:6px">Less <span class="heat" style="--h:.1"></span><span class="heat" style="--h:.4"></span><span class="heat" style="--h:.7"></span><span class="heat" style="--h:1"></span> More spent. Tap a day to see what you bought.</div>
+        <table id="spendDay"></table>
+      </div>
     </div>
     <div class="card section">
       <div class="head"><h2>Where your money went</h2>
@@ -497,6 +514,7 @@ function renderLog() {
   if (prev && items.some(i => i.id === prev)) sel.value = prev;
   syncPerson();
   renderBreakdown();
+  if (view === 'cal') renderSpendCal();
   const byId = Object.fromEntries(items.map(i => [i.id, i]));
   $('logTable').replaceChildren(...(entries.length ? entries.map(e => el('tr', {},
     el('td', { class: 'muted small' }, new Date(e.spent_on + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })),
@@ -678,6 +696,50 @@ function renderLoans() {
   }));
 }
 
+/* ---------- spending calendar view ---------- */
+let view = 'list', spendSel = null;
+try { view = localStorage.getItem('budget-view') || 'list'; } catch {}
+function setView(v) {
+  view = v; try { localStorage.setItem('budget-view', v); } catch {}
+  $('vList').setAttribute('aria-pressed', v === 'list'); $('vCal').setAttribute('aria-pressed', v === 'cal');
+  $('logTable').classList.toggle('hidden', v !== 'list'); $('spendCal').classList.toggle('hidden', v !== 'cal');
+  if (v === 'cal') renderSpendCal();
+}
+$('vList').onclick = () => setView('list'); $('vCal').onclick = () => setView('cal');
+function spendEntries() { const ids = new Set(items.filter(i => i.kind === 'pocket').map(i => i.id)); return entries.filter(e => ids.has(e.item_id)); }
+function renderSpendCal() {
+  const sp = spendEntries(), byDay = {};
+  for (const e of sp) byDay[e.spent_on] = (byDay[e.spent_on] || 0) + num(e.amount);
+  const max = Math.max(0, ...Object.values(byDay)), today = ymd(new Date());
+  const first = (month.getDay() + 6) % 7, days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => el('div', { class: 'wd' }, w));
+  for (let i = 0; i < first; i++) cells.push(el('div', { class: 'blank' }));
+  for (let n = 1; n <= days; n++) {
+    const d = ymd(new Date(month.getFullYear(), month.getMonth(), n)), v = byDay[d] || 0, h = max ? Math.max(.12, v / max) : 0;
+    cells.push(el('button', { type: 'button', class: 'd' + (v ? ' spent' : '') + (h > .6 ? ' hot' : '') + (d === today ? ' today' : '') + (d === spendSel ? ' sel' : ''), style: v ? '--h:' + h.toFixed(2) : '',
+      'aria-label': n + (v ? ', spent ' + eur(v) : ', nothing spent'), onclick: () => { spendSel = spendSel === d ? null : d; renderSpendCal(); } },
+      el('span', { class: 'n' }, String(n)), v ? el('span', { class: 'pay' }, (v < 10 ? eur(v).replace(',00', '') : Math.round(v) + ' €')) : null));
+  }
+  $('spendGrid').replaceChildren(...cells);
+  // hint: weekday pattern
+  const names = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'], wk = Array(7).fill(0);
+  for (const [d, v] of Object.entries(byDay)) wk[(new Date(d + 'T00:00').getDay() + 6) % 7] += v;
+  const total = wk.reduce((a, b) => a + b, 0), top = wk.indexOf(Math.max(...wk));
+  const bigDay = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
+  const now = new Date(), isCur = now.getFullYear() === month.getFullYear() && now.getMonth() === month.getMonth();
+  const elapsed = isCur ? now.getDate() : (month < now ? days : 0);
+  const quiet = Math.max(0, elapsed - Object.keys(byDay).filter(d => +d.slice(8) <= elapsed).length);
+  $('spendHint').replaceChildren(...(total ? [
+    ...(Object.keys(byDay).length >= 3 ? ['You spend most on ', el('b', {}, names[top]), ' (' + Math.round(wk[top] / total * 100) + '% of ' + eur(total) + ' this month). '] : ['Spent ' + eur(total) + ' so far. ']), 'Biggest day: ',
+    el('b', {}, new Date(bigDay[0] + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })), ' at ' + eur(bigDay[1]) + '. ',
+    el('span', { class: 'muted' }, quiet + ' no-spend days so far.')] : [el('span', { class: 'muted' }, 'No spending logged this month yet.')]));
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const dayRows = spendSel ? sp.filter(e => e.spent_on === spendSel) : [];
+  $('spendDay').replaceChildren(...dayRows.map(e => el('tr', {},
+    el('td', {}, byId[e.item_id]?.name || '—', e.note ? el('span', { class: 'muted small' }, ' · ' + e.note) : null),
+    el('td', { class: 'r' }, '− ' + eur(e.amount)))));
+}
+
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
 $('prevM').onclick = () => setMonth(-1);
 $('nextM').onclick = () => setMonth(1);
@@ -693,6 +755,7 @@ async function start() {
   if (data.session) await sb.auth.signOut().catch(() => {});
   show('login'); $('u').focus();
 }
+setView(view);
 start();
 </script>
 </body>
