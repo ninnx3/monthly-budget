@@ -117,6 +117,12 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .section .head{gap:6px 12px;flex-wrap:wrap}
 #logTable td:first-child,#spendDay td:first-child{white-space:nowrap}
 @media (max-width:640px){input,select{font-size:16px}.item{grid-template-columns:minmax(0,1fr) 104px auto}}
+.ins h2{margin-bottom:10px}.ins p{margin:0 0 10px;max-width:72ch}
+.ins mark{background:var(--oj);color:var(--charcoal);border-radius:5px;padding:0 5px;font-weight:700}
+.ins .bad{color:var(--bad);font-weight:600;background:none;padding:0}
+.ins ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.ins li{background:var(--bg);border-radius:10px;padding:10px 12px;border-left:4px solid var(--c1)}
+.ins h3{font-size:15px;margin:14px 0 4px}
 /* charts: brand palette */
 :root{--c1:#9a5ff9;--c2:#ff715b;--c3:#1bd5ac;--oj:#f2bb05;--cotton:#e9e6ff;--charcoal:#3d4648}
 .duo{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.duo svg{width:min(260px,100%);height:auto;flex:none}.duoleg{display:grid;gap:12px;min-width:170px}
@@ -256,6 +262,8 @@ td.r{text-align:right;white-space:nowrap}
       <div class="card sum" id="sumSalary"></div>
       <div class="card sum" id="sumGigs"></div>
     </div>
+
+    <div class="card section ins" id="insights"></div>
 
     <div class="card section">
       <div class="head"><h2>Add an expense or income</h2>
@@ -528,7 +536,7 @@ function totals() {
 function renderAll() {
   $('monthLabel').textContent = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   for (const k of Object.keys(KINDS)) renderList(k);
-  renderSummary(); renderLog(); if (vizTab === 'ring') drawRing(); if (vizTab === 'squares') drawSquares();
+  renderSummary(); renderInsights(); renderLog(); if (vizTab === 'ring') drawRing(); if (vizTab === 'squares') drawSquares();
 }
 
 function badge(left, planned) {
@@ -1069,6 +1077,61 @@ function drawProj() {
 }
 const vizRO = new ResizeObserver(drawViz);
 vizRO.observe($('trendFig')); vizRO.observe($('projFig'));
+
+/* ---------- insights (rules from your own numbers, updates live) ---------- */
+function renderInsights() {
+  const box = $('insights'); if (!items.length) return box.replaceChildren();
+  const t = totals(), now = new Date();
+  const isCur = now.getFullYear() === month.getFullYear() && now.getMonth() === month.getMonth();
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(), day = isCur ? now.getDate() : days;
+  const pockets = items.filter(i => i.kind === 'pocket');
+  const pIds = new Set(pockets.map(i => i.id)), sp = entries.filter(e => pIds.has(e.item_id));
+  const spend = t.pocketsSpent + t.lent, gigs = t.gigsIn + t.repaid;
+  const P = (...k) => el('p', {}, ...k), M = v => el('mark', {}, eur(v)), B = v => el('span', { class: 'bad' }, eur(v));
+  const out = [el('h2', {}, 'What this month says')];
+  if (!sp.length && !t.lent) { out.push(P(el('span', { class: 'muted' }, 'Log a few expenses and this block will tell you where your money is going and where you could cut back.'))); return box.replaceChildren(...out); }
+  // 1. who paid for the spending
+  if (spend > gigs + 0.5) out.push(P('Your spending ran ', B(spend - gigs), ' past your side-gig income' + (gigs ? ' (' + eur(gigs) + ')' : '') + ', so your salary ended up covering it. That money would otherwise stay with you or go to savings.'));
+  else out.push(P('Your side gigs covered all of your spending, with ', M(gigs - spend), ' to spare. That\'s exactly how the plan is meant to work.'));
+  // 2. pace
+  const budget = t.pocketsPlan;
+  if (isCur && day >= 7 && day < days && t.pocketsSpent > 0) {
+    const proj = t.pocketsSpent / day * days;
+    if (budget > 0) out.push(P('At this pace you\'ll spend about ', proj > budget ? B(proj) : M(proj), ' from your pockets by the end of ' + month.toLocaleDateString('en-GB', { month: 'long' }) + ', against a budget of ' + eur(budget) + (proj > budget ? '. Slowing down now keeps it in check.' : '. Nicely on track.')));
+  }
+  // 3. biggest pocket + over/trending
+  const per = pockets.map(i => { const es = sp.filter(e => e.item_id === i.id), v = es.reduce((a, e) => a + num(e.amount), 0);
+    return { i, v, n: es.length, b: num(i.amount), proj: isCur ? v / day * days : v }; }).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  if (per[0]) { const top = per[0];
+    out.push(P(el('b', {}, top.i.name), ' is where most of your spending goes: ' + eur(top.v) + ' over ' + top.n + (top.n === 1 ? ' purchase' : ' purchases') + (top.n > 1 ? ', about ' + eur(top.v / top.n) + ' each' : '') + ' (' + Math.round(top.v / t.pocketsSpent * 100) + '% of your pocket spending).')); }
+  // 4. weekday pattern
+  const wk = Array(7).fill(0); for (const e of sp) wk[(new Date(e.spent_on + 'T00:00').getDay() + 6) % 7] += num(e.amount);
+  const wkEnd = wk[4] + wk[5] + wk[6], tot = wk.reduce((a, b) => a + b, 0);
+  if (sp.length >= 5 && wkEnd / tot > 0.5) out.push(P(Math.round(wkEnd / tot * 100) + '% of your spending happens Friday to Sunday. Planning weekends ahead (a set amount for going out) is where the biggest wins usually are.'));
+  // 5. emergency fund
+  const sav = items.filter(i => i.kind === 'saving'), liquid = sav.filter(i => num(i.tax_pct) > 0 || num(i.rate) <= 4);
+  const essentials = items.filter(i => i.kind === 'must').reduce((a, i) => a + num(i.amount), 0) + budget;
+  const bal = liquid.reduce((a, i) => a + num(i.balance), 0);
+  if (essentials > 0) {
+    if (!sav.some(i => i.balance != null)) out.push(P('Emergency fund: add your account balances in "Savings forecast" below and I\'ll tell you how many months of living costs you have covered.'));
+    else { const months = bal / essentials, names = liquid.map(i => i.name).join(' + ') || 'savings';
+      out.push(P('Emergency fund: your ' + names + ' (' + eur(bal) + ') covers about ', months >= 3 ? el('mark', {}, months.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' months') : el('span', { class: 'bad' }, months.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' months'),
+        ' of must-pays plus pocket budgets (' + eur(essentials) + '/month). ' + (months >= 6 ? 'That\'s a full cushion, so extra savings can go to investing or your vacation.' : months >= 3 ? 'That\'s a solid base; 6 months is the comfortable goal.' : 'Aim for at least 3 months (' + eur(essentials * 3) + ') before anything else.'))); }
+  }
+  // 6. where to cut back
+  const tips = [];
+  for (const x of per.filter(x => x.b > 0 && x.v > x.b)) tips.push(['var(--bad)', [el('b', {}, x.i.name), ': you\'re ', B(x.v - x.b), ' over its ' + eur(x.b) + ' budget. Holding it to budget next month frees that money straight away.']]);
+  for (const x of per.filter(x => x.b > 0 && x.v <= x.b && x.proj > x.b * 1.05)) tips.push(['var(--oj)', [el('b', {}, x.i.name), ': on pace for ' + eur(x.proj) + ' against ' + eur(x.b) + '. You have ' + eur(x.b - x.v) + ' left for the rest of the month.']]);
+  if (per[0] && per[0].v >= 30) { const cut = per[0].v * 0.25;
+    tips.push(['var(--c3)', ['Spending 25% less on ', el('b', {}, per[0].i.name), ' would have saved ', M(cut), ' this month. If that\'s a typical month, that\'s ' + eur(cut * 12) + ' a year towards your vacation.']]); }
+  const small = sp.filter(e => num(e.amount) < 10);
+  if (small.length >= 4) tips.push(['var(--c2)', [small.length + ' small purchases under 10 € added up to ', M(small.reduce((a, e) => a + num(e.amount), 0)), '. Small buys are the easiest to skip without noticing.']]);
+  const subs = items.filter(i => i.kind === 'must' && num(i.amount) > 0 && num(i.amount) < 30);
+  if (subs.length >= 3) { const v = subs.reduce((a, i) => a + num(i.amount), 0);
+    tips.push(['var(--c1)', ['Your ' + subs.length + ' smaller must-pays (' + subs.map(i => i.name).slice(0, 4).join(', ') + (subs.length > 4 ? '…' : '') + ') cost ', M(v), ' a month, or ' + eur(v * 12) + ' a year. Worth checking you still use every one.']]); }
+  if (tips.length) out.push(el('h3', {}, 'Where you can cut back'), el('ul', {}, tips.slice(0, 4).map(([c, kids]) => el('li', { style: 'border-left-color:' + c }, ...kids))));
+  box.replaceChildren(...out);
+}
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
 $('prevM').onclick = () => setMonth(-1);
