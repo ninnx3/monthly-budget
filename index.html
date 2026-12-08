@@ -117,6 +117,23 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .section .head{gap:6px 12px;flex-wrap:wrap}
 #logTable td:first-child,#spendDay td:first-child{white-space:nowrap}
 @media (max-width:640px){input,select{font-size:16px}.item{grid-template-columns:minmax(0,1fr) 104px auto}}
+/* charts: brand palette */
+:root{--c1:#9a5ff9;--c2:#ff715b;--c3:#1bd5ac;--oj:#f2bb05;--cotton:#e9e6ff;--charcoal:#3d4648}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border-radius:0;padding:7px 12px;font-weight:500;font-size:13px}
+.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--cotton);color:var(--charcoal);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend i.tick{width:14px;height:2px;border-radius:0;background:var(--ink);vertical-align:3px}
+.fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font-size:11px;fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.14);min-width:150px;z-index:2}
+.tip div{display:flex;justify-content:space-between;gap:10px}
+.hero{margin:14px 0 4px}.hero .big{margin:0}
+.hero mark{background:var(--oj);color:var(--charcoal);border-radius:6px;padding:1px 7px;font-weight:700}
+#projAccts input{padding:6px 8px;width:100%;text-align:right}
+#projAccts th{font-size:12px;color:var(--muted);font-weight:500;text-align:right;padding:4px}
+#projAccts th:first-child{text-align:left}
 /* calendar modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:12px;z-index:10}
 .modal .card{width:100%;max-width:560px;max-height:calc(100vh - 24px);overflow:auto}
@@ -298,6 +315,31 @@ td.r{text-align:right;white-space:nowrap}
       </div>
     </div>
 
+    <div class="card section" id="viz">
+      <div class="head"><h2>Your money, visualised</h2>
+        <div class="seg" role="tablist">
+          <button type="button" role="tab" id="tabTrend" aria-selected="true">Monthly pattern</button>
+          <button type="button" role="tab" id="tabProj" aria-selected="false">Savings forecast</button>
+        </div></div>
+      <div id="paneTrend">
+        <p id="trendHead" style="margin:0 0 8px"></p>
+        <div class="legend"><span><i style="background:var(--c1)"></i>Must-pays</span><span><i style="background:var(--c2)"></i>Spending &amp; loans</span><span><i style="background:var(--c3)"></i>Savings</span><span><i class="tick"></i>Income</span></div>
+        <div class="fig" id="trendFig"><svg aria-label="Monthly money going out compared with income"></svg><div class="tip hidden"></div></div>
+        <details class="small"><summary class="muted">Show as table</summary><table id="trendTable"></table></details>
+      </div>
+      <div id="paneProj" class="hidden">
+        <div class="row between" style="flex-wrap:wrap;gap:8px">
+          <div class="seg" id="spanSeg" role="group" aria-label="Time span"></div>
+          <span class="muted small">Based on what you save each month today</span>
+        </div>
+        <div class="hero" id="projHero"></div>
+        <div class="legend"><span><i style="background:var(--c1)"></i>What you put in</span><span><i style="background:var(--c2)"></i>Interest &amp; growth</span></div>
+        <div class="fig" id="projFig"><svg aria-label="Savings forecast"></svg><div class="tip hidden"></div></div>
+        <table id="projAccts" style="margin-top:12px"></table>
+        <p class="muted small" style="margin:8px 0 0">Returns are your own estimate, not a promise: investments like MyInvestor go up and down. Update "Balance now" every so often to keep the forecast honest.</p>
+      </div>
+    </div>
+
   </div>
 </div>
 <div class="modal hidden" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
@@ -421,12 +463,12 @@ async function loadEntries() {
   const from = ymd(month), to = ymd(new Date(month.getFullYear(), month.getMonth() + 1, 0));
   const { data, error } = await sb.from('entries').select('*').gte('spent_on', from).lte('spent_on', to).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) return toast('Could not load: ' + error.message);
-  entries = data; renderAll();
+  entries = data; renderAll(); loadTrend();
 }
 async function saveItem(it, patch) {
   Object.assign(it, patch);
   const { error } = await sb.from('items').update(patch).eq('id', it.id);
-  if (error) toast('Not saved: ' + error.message); else { toast('Saved'); renderSummary(); }
+  if (error) toast('Not saved: ' + error.message); else { toast('Saved'); renderSummary(); loadTrend(); }
 }
 async function addItem(kind) {
   const name = prompt('Name for the new ' + KINDS[kind].toLowerCase().replace(/s$/, '') + ':'); if (!name) return;
@@ -830,6 +872,124 @@ $('invForm').addEventListener('submit', async e => {
   if (error) return toast('Could not create a code: ' + error.message);
   $('invNote').value = ''; loadInvites();
 });
+
+/* ---------- charts ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+const short = n => Math.abs(n) >= 1000 ? (Math.round(n / 100) / 10).toLocaleString('es-ES') + 'k' : String(Math.round(n));
+function niceMax(v) { if (v <= 0) return 100; const st = v / 4, p = 10 ** Math.floor(Math.log10(st)), m = st / p; return 4 * (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+let vizTab = 'trend', trendData = [], span = 5;
+try { span = +localStorage.getItem('budget-span') || 5; } catch {}
+function setTab(t) { vizTab = t; $('tabTrend').setAttribute('aria-selected', t === 'trend'); $('tabProj').setAttribute('aria-selected', t === 'proj');
+  $('paneTrend').classList.toggle('hidden', t !== 'trend'); $('paneProj').classList.toggle('hidden', t !== 'proj'); t === 'trend' ? drawTrend() : renderProj(); }
+$('tabTrend').onclick = () => setTab('trend'); $('tabProj').onclick = () => setTab('proj');
+
+async function loadTrend() {
+  const start = new Date(month.getFullYear(), month.getMonth() - 5, 1), end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const { data, error } = await sb.from('entries').select('item_id,amount,spent_on').gte('spent_on', ymd(start)).lte('spent_on', ymd(end));
+  if (error) return;
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const first = data.reduce((m, e) => e.spent_on < m ? e.spent_on : m, ymd(month)).slice(0, 7);
+  trendData = [];
+  for (let k = 5; k >= 0; k--) {
+    const d = new Date(month.getFullYear(), month.getMonth() - k, 1), key = ymd(d).slice(0, 7);
+    if (key < first) continue;
+    const es = data.filter(e => e.spent_on.startsWith(key)), sumFor = id => es.filter(e => e.item_id === id).reduce((s, e) => s + num(e.amount), 0);
+    let must = 0, spend = 0, save = 0, inc = 0;
+    for (const i of items) {
+      if (i.kind === 'must') must += Math.max(num(i.amount), sumFor(i.id));
+      else if (i.kind === 'saving') save += num(i.amount);
+      else if (i.kind === 'pocket' || i.kind === 'lend') spend += sumFor(i.id);
+      else if (i.kind === 'income') inc += es.some(e => e.item_id === i.id) ? sumFor(i.id) : num(i.amount);
+      else if (i.kind === 'repay') inc += sumFor(i.id);
+    }
+    trendData.push({ label: d.toLocaleDateString('en-GB', { month: 'short' }), full: d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), must, spend, save, inc });
+  }
+  if (vizTab === 'trend') drawTrend();
+}
+function placeTip(fig, tip, x, y) { tip.classList.remove('hidden'); const W = fig.clientWidth; tip.style.left = Math.min(Math.max(0, x + 12), W - tip.offsetWidth) + 'px'; tip.style.top = Math.max(0, y - tip.offsetHeight - 8) + 'px'; }
+function drawTrend() {
+  const fig = $('trendFig'), s = fig.querySelector('svg'), tip = fig.querySelector('.tip'), W = fig.clientWidth, H = fig.clientHeight;
+  s.replaceChildren(); tip.classList.add('hidden');
+  const cur = trendData[trendData.length - 1];
+  if (cur) { const out = cur.must + cur.spend + cur.save, diff = cur.inc - out;
+    $('trendHead').replaceChildren(cur.full + ': ', el('b', {}, eur(out)), ' went out against ', el('b', {}, eur(cur.inc)), ' coming in. ',
+      diff >= 0 ? el('span', {}, eur(diff) + ' left over.') : el('span', { style: 'color:var(--bad);font-weight:600' }, eur(-diff) + ' more than came in.')); }
+  $('trendTable').replaceChildren(el('tr', {}, ['Month', 'Must-pays', 'Spending', 'Savings', 'Income'].map(h => el('td', { class: h === 'Month' ? '' : 'r', style: 'font-weight:600' }, h))),
+    ...trendData.map(m => el('tr', {}, el('td', {}, m.full), ...[m.must, m.spend, m.save, m.inc].map(v => el('td', { class: 'r' }, eur(v))))));
+  if (!W || !trendData.length) return;
+  const L = 40, R = 8, T = 10, B = 24, max = niceMax(Math.max(...trendData.map(m => Math.max(m.inc, m.must + m.spend + m.save))));
+  const y = v => T + (H - T - B) * (1 - v / max), slot = (W - L - R) / trendData.length, bw = Math.min(56, slot * .56);
+  for (let g = 0; g <= 4; g++) { const v = max * g / 4, yy = y(v);
+    s.append(sv('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: 'var(--line)', 'stroke-width': 1 }));
+    const t = sv('text', { x: L - 6, y: yy + 4, 'text-anchor': 'end' }); t.textContent = short(v); s.append(t); }
+  trendData.forEach((m, i) => {
+    const cx = L + slot * (i + .5), x = cx - bw / 2; let acc = 0;
+    [['must', 'var(--c1)'], ['spend', 'var(--c2)'], ['save', 'var(--c3)']].forEach(([k, c], j, arr) => {
+      const v = m[k]; if (v <= 0) return; const y0 = y(acc), y1 = y(acc + v); acc += v;
+      const top = !arr.slice(j + 1).some(([kk]) => m[kk] > 0);
+      s.append(sv('rect', { x, y: y1 + (top ? 0 : 1), width: bw, height: Math.max(0, y0 - y1 - (top ? 0 : 1) - (j ? 1 : 0)), rx: top ? 4 : 0, fill: c }));
+    });
+    s.append(sv('line', { x1: x - 6, x2: x + bw + 6, y1: y(m.inc), y2: y(m.inc), stroke: 'var(--ink)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+    const t = sv('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }); t.textContent = m.label; s.append(t);
+    const hit = sv('rect', { x: cx - slot / 2, y: T, width: slot, height: H - T - B, fill: 'transparent' }); s.append(hit);
+    const showTip = ev => { const r = fig.getBoundingClientRect(), px = (ev.touches?.[0] || ev).clientX - r.left;
+      tip.replaceChildren(el('b', {}, m.full), ...[['Must-pays', m.must], ['Spending & loans', m.spend], ['Savings', m.save], ['Income', m.inc]].map(([k, v]) => el('div', {}, el('span', {}, k), el('span', {}, eur(v)))));
+      placeTip(fig, tip, px, y(Math.max(m.inc, m.must + m.spend + m.save))); };
+    hit.addEventListener('pointermove', showTip); hit.addEventListener('pointerdown', showTip); hit.addEventListener('pointerleave', () => tip.classList.add('hidden'));
+  });
+}
+
+/* savings forecast */
+function projSeries(months) {
+  const acc = items.filter(i => i.kind === 'saving').map(i => ({ bal: num(i.balance), put: num(i.balance), m: num(i.amount), r: num(i.rate) / 100 / 12 }));
+  const pts = [{ t: 0, put: acc.reduce((s, a) => s + a.put, 0), tot: acc.reduce((s, a) => s + a.bal, 0) }];
+  for (let t = 1; t <= months; t++) { for (const a of acc) { a.bal = a.bal * (1 + a.r) + a.m; a.put += a.m; }
+    pts.push({ t, put: acc.reduce((s, a) => s + a.put, 0), tot: acc.reduce((s, a) => s + a.bal, 0) }); }
+  return pts;
+}
+function renderProj() {
+  $('spanSeg').replaceChildren(...[1, 2, 5, 10].map(n => el('button', { type: 'button', 'aria-pressed': String(span === n), onclick: () => { span = n; try { localStorage.setItem('budget-span', n); } catch {} renderProj(); } }, n + (n === 1 ? ' year' : ' years'))));
+  const sav = items.filter(i => i.kind === 'saving');
+  const inp = (it, field, step, ph) => { const x = el('input', { type: 'number', step, min: '0', inputmode: 'decimal', value: it[field] != null ? num(it[field]) : '', placeholder: ph, 'aria-label': field + ' ' + it.name });
+    x.onchange = async () => { await saveItem(it, { [field]: x.value === '' ? null : num(x.value) }); drawProj(); }; return x; };
+  $('projAccts').replaceChildren(el('tr', {}, el('th', {}, 'Account'), el('th', {}, 'Balance now €'), el('th', {}, 'Monthly €'), el('th', {}, '% per year')),
+    ...sav.map(it => el('tr', {}, el('td', {}, it.name), el('td', {}, inp(it, 'balance', '0.01', '0')), el('td', { class: 'r' }, eur(it.amount)), el('td', {}, inp(it, 'rate', '0.1', '0')))));
+  drawProj();
+}
+function drawProj() {
+  const months = span * 12, pts = projSeries(months), end = pts[pts.length - 1], growth = end.tot - end.put;
+  $('projHero').replaceChildren(el('div', { class: 'muted small' }, 'In ' + span + (span === 1 ? ' year' : ' years') + ' you could have'),
+    el('div', { class: 'big', style: 'font-size:clamp(28px,7vw,40px)' }, eur(end.tot)),
+    el('div', { class: 'small' }, eur(end.put) + ' you put in', growth > 0.5 ? [' + ', el('mark', {}, eur(growth) + ' growth')] : ' (add a % per year below to see growth)'));
+  const fig = $('projFig'), s = fig.querySelector('svg'), tip = fig.querySelector('.tip'), W = fig.clientWidth, H = fig.clientHeight;
+  s.replaceChildren(); tip.classList.add('hidden'); if (!W) return;
+  const L = 44, R = 10, T = 10, B = 24, max = niceMax(end.tot);
+  const x = t => L + (W - L - R) * t / months, y = v => T + (H - T - B) * (1 - v / max);
+  for (let g = 0; g <= 4; g++) { const v = max * g / 4; s.append(sv('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--line)' }));
+    const t = sv('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = short(v); s.append(t); }
+  const yrStep = span <= 2 ? 0.5 : span <= 5 ? 1 : 2;
+  for (let yr = 0; yr <= span + 1e-9; yr += yrStep) { const t = sv('text', { x: x(yr * 12), y: H - 6, 'text-anchor': yr === 0 ? 'start' : yr === span ? 'end' : 'middle' });
+    t.textContent = yr === 0 ? 'Now' : (Number.isInteger(yr) ? yr + 'y' : Math.round(yr * 12) + 'm'); s.append(t); }
+  const line = k => pts.map(p => x(p.t).toFixed(1) + ',' + y(p[k]).toFixed(1)).join(' ');
+  s.append(sv('polygon', { points: x(0) + ',' + y(0) + ' ' + line('put') + ' ' + x(months) + ',' + y(0), fill: 'var(--c1)', 'fill-opacity': .85 }));
+  s.append(sv('polygon', { points: line('tot') + ' ' + pts.slice().reverse().map(p => x(p.t).toFixed(1) + ',' + y(p.put).toFixed(1)).join(' '), fill: 'var(--c2)', 'fill-opacity': .9 }));
+  s.append(sv('polyline', { points: line('tot'), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2 }));
+  const cross = sv('line', { y1: T, y2: H - B, stroke: 'var(--ink)', 'stroke-dasharray': '3 3', visibility: 'hidden' }), dot = sv('circle', { r: 5, fill: 'var(--ink)', stroke: 'var(--card)', 'stroke-width': 2, visibility: 'hidden' });
+  s.append(cross, dot);
+  const hit = sv('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' }); s.append(hit);
+  const move = ev => { const r = fig.getBoundingClientRect(), px = (ev.touches?.[0] || ev).clientX - r.left;
+    const t = Math.max(0, Math.min(months, Math.round((px - L) / (W - L - R) * months))), p = pts[t];
+    cross.setAttribute('x1', x(t)); cross.setAttribute('x2', x(t)); dot.setAttribute('cx', x(t)); dot.setAttribute('cy', y(p.tot));
+    cross.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
+    const when = new Date(new Date().getFullYear(), new Date().getMonth() + t, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+    tip.replaceChildren(el('b', {}, when), el('div', {}, el('span', {}, 'Total'), el('b', {}, eur(p.tot))), el('div', {}, el('span', {}, 'Put in'), el('span', {}, eur(p.put))), el('div', {}, el('span', {}, 'Growth'), el('span', {}, eur(p.tot - p.put))));
+    placeTip(fig, tip, x(t), y(p.tot)); };
+  hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
+  hit.addEventListener('pointerleave', () => { tip.classList.add('hidden'); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+}
+const vizRO = new ResizeObserver(() => vizTab === 'trend' ? drawTrend() : drawProj());
+vizRO.observe($('trendFig')); vizRO.observe($('projFig'));
 
 function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
 $('prevM').onclick = () => setMonth(-1);
