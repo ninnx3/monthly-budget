@@ -58,6 +58,7 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .menu .who div{font-size:13px;color:var(--muted)}.menu .who b{display:block;font-size:15px;color:var(--ink);word-break:break-all}
 .menu button{display:block;width:100%;text-align:left;background:none;color:var(--ink);font-weight:500;padding:10px}
 .menu button:hover{background:var(--bg)}
+td.amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}td.amt.in{color:var(--accent)}td.amt.out{color:var(--bad)}
 .menu .theme{padding:6px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}.menu .theme>div:first-child{font-size:13px;color:var(--muted);margin-bottom:6px}
 .menu .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);border-radius:10px;padding:3px}
 .menu .seg button{text-align:center;padding:0;min-height:40px;border-radius:8px;font-size:13.5px}
@@ -697,7 +698,7 @@ function renderLog() {
   $('logTable').replaceChildren(...(entries.length ? entries.map(e => el('tr', {},
     el('td', { class: 'muted small' }, new Date(e.spent_on + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })),
     el('td', {}, byId[e.item_id]?.name || '—', e.person ? el('span', {}, ' · ' + e.person) : null, e.note ? el('span', { class: 'muted small' }, ' · ' + e.note) : null),
-    el('td', { class: 'r' }, (['income', 'repay'].includes(byId[e.item_id]?.kind) ? '+ ' : '− ') + eur(e.amount)),
+    (inc => el('td', { class: 'r amt ' + (inc ? 'in' : 'out') }, (inc ? '+ ' : '− ') + eur(e.amount)))(['income', 'repay'].includes(byId[e.item_id]?.kind)),
     el('td', { class: 'r' }, el('button', { class: 'link', 'aria-label': 'Delete entry', onclick: () => delEntry(e) }, '✕'))))
     : [el('tr', {}, el('td', { class: 'muted small' }, 'Nothing logged this month yet.'))]));
 }
