@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Ledger</title>
+<style>
+:root{
+  --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e6e4de;
+  --accent:#2f6f5e; --accent-soft:#e3efe9; --warn:#b5651d; --warn-soft:#fbeedd;
+  --bad:#b23a3a; --bad-soft:#f8e3e3; --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#141413; --card:#1e1e1c; --ink:#ecebe6; --muted:#9a9890; --line:#2e2e2b;
+    --accent:#6fc2a8; --accent-soft:#1f322c; --warn:#e0a060; --warn-soft:#3a2c1c; --bad:#e57b7b; --bad-soft:#3a2020;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:920px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:22px;margin:0}
+h2{font-size:15px;margin:0;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+button,input,select{font:inherit;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+button{border:0;border-radius:10px;padding:9px 14px;cursor:pointer;background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500}
+button.link{background:none;color:var(--muted);padding:4px 6px;font-weight:500}
+button:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.hidden{display:none!important}
+
+/* login */
+#login{min-height:100vh;display:grid;place-items:center;padding:16px}
+#login .card{width:100%;max-width:360px}
+#login label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+#login button{width:100%;margin-top:18px;padding:11px}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:1em}
+
+/* header */
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.month{display:flex;align-items:center;gap:4px}
+.month span{min-width:130px;text-align:center;font-weight:600}
+
+/* summary */
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+@media (max-width:640px){.summary{grid-template-columns:1fr}}
+.sum h3{margin:0 0 2px;font-size:16px}
+.big{font-size:28px;font-weight:700;letter-spacing:-.01em;margin:8px 0 2px}
+.status{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;margin-top:6px}
+.ok{background:var(--accent-soft);color:var(--accent)}
+.warn{background:var(--warn-soft);color:var(--warn)}
+.bad{background:var(--bad-soft);color:var(--bad)}
+.lines{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.lines div{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
+
+/* sections */
+.section{margin-bottom:16px}
+.section .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.items{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .name{min-width:0}
+.item .name input{border-color:transparent;background:transparent;padding:6px 4px;font-weight:500}
+.item .name input:hover{border-color:var(--line)}
+.item .amt{position:relative}
+.item .amt input{text-align:right;padding-right:24px}
+.item .amt::after{content:"€";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px}
+.item .amt input.ph{border-style:dashed;border-color:var(--warn);background:var(--warn-soft)}
+.meta{grid-column:1 / -1;font-size:12.5px;color:var(--muted);padding-left:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;flex:1;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar.over i{background:var(--bad)}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--muted)}
+.tag.ph{background:var(--warn-soft);color:var(--warn)}
+.acts{display:flex;gap:2px}
+.add{margin-top:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+
+.bd{display:grid;grid-template-columns:minmax(0,9em) 1fr auto;gap:6px 10px;align-items:center;font-size:14px}
+.bd .track{height:14px;background:var(--line);border-radius:4px;overflow:hidden}
+.bd .track i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.bd .track i.over{background:var(--bad)}
+.bd .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bd .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* log */
+.logform{display:grid;grid-template-columns:2fr 1fr 1fr 2fr auto;gap:8px;align-items:end}
+@media (max-width:640px){.logform{grid-template-columns:1fr 1fr}.logform .full{grid-column:1/-1}}
+.logform label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+td{padding:7px 4px;border-top:1px solid var(--line)}
+td.r{text-align:right;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <form class="card" id="loginForm" autocomplete="on">
+    <h1>Ledger</h1>
+    <p class="muted small" style="margin:4px 0 0">Private. Log in to continue.</p>
+    <label for="u">Username</label>
+    <input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit" id="loginBtn">Log in</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<!-- CHANGE PASSWORD -->
+<div id="pwd" class="hidden" style="min-height:100vh;display:grid;place-items:center;padding:16px">
+  <form class="card" id="pwdForm" style="width:100%;max-width:360px">
+    <h1>Choose your password</h1>
+    <p class="muted small">Replace the temporary password with your own. At least 10 characters.</p>
+    <input id="p1" type="password" autocomplete="new-password" placeholder="New password" minlength="10" required style="margin-top:8px">
+    <input id="p2" type="password" autocomplete="new-password" placeholder="Repeat new password" minlength="10" required style="margin-top:8px">
+    <button type="submit" style="width:100%;margin-top:14px">Save password</button>
+    <div class="err" id="pwdErr"></div>
+  </form>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <div class="wrap">
+    <header>
+      <h1>Ledger</h1>
+      <div class="month">
+        <button class="ghost" id="prevM" aria-label="Previous month">‹</button>
+        <span id="monthLabel"></span>
+        <button class="ghost" id="nextM" aria-label="Next month">›</button>
+      </div>
+      <div class="row">
+        <button class="link" id="changePwd">Password</button>
+        <button class="ghost" id="logout">Lock</button>
+      </div>
+    </header>
+
+    <div class="summary">
+      <div class="card sum" id="sumSalary"></div>
+      <div class="card sum" id="sumGigs"></div>
+    </div>
+
+    <div class="card section">
+      <div class="head"><h2>Add an expense or income</h2></div>
+      <form class="logform" id="logForm">
+        <div class="full"><label>For</label><select id="logItem" required></select></div>
+        <div><label>Amount €</label><input id="logAmt" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+        <div><label>Date</label><input id="logDate" type="date" required></div>
+        <div class="full"><label>Note</label><input id="logNote" placeholder="optional"></div>
+        <div class="full"><button type="submit" style="width:100%">Add</button></div>
+      </form>
+      <p class="muted small" style="margin:8px 0 0">Spending: pick the pocket it came from (Restaurants, Skincare…). Income: log what you actually received. Must-pays: log extras, like a Sanitas appointment.</p>
+      <table id="logTable"></table>
+    </div>
+    <div class="card section">
+      <div class="head"><h2>Where your money went</h2>
+        <select id="bdMode" style="width:auto;padding:4px 8px;font-size:13px">
+          <option value="spend">Day-to-day spending</option>
+          <option value="all">Everything going out</option>
+        </select></div>
+      <div id="breakdown"></div>
+    </div>
+
+    <div class="card section">
+      <div class="head"><h2>Income</h2><span class="muted small">Expected per month. Log what actually arrives below.</span></div>
+      <div class="items" id="list-income"></div>
+      <button class="ghost add" data-add="income">+ Add income source</button>
+    </div>
+
+    <div class="grid2">
+      <div class="card section">
+        <div class="head"><h2>Must-pays</h2><span class="muted small">Paid by salary</span></div>
+        <div class="items" id="list-must"></div>
+        <button class="ghost add" data-add="must">+ Add must-pay</button>
+      </div>
+      <div>
+        <div class="card section">
+          <div class="head"><h2>Savings</h2><span class="muted small">Paid by salary</span></div>
+          <div class="items" id="list-saving"></div>
+          <button class="ghost add" data-add="saving">+ Add savings</button>
+        </div>
+        <div class="card section">
+          <div class="head"><h2>Spending pockets</h2><span class="muted small">Monthly budget per category, paid by side gigs</span></div>
+          <div class="items" id="list-pocket"></div>
+          <button class="ghost add" data-add="pocket">+ Add pocket</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+
+const SUPABASE_URL = 'https://ryxjqkhccsxwksfzodjl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Y5xEvC1SUZkwuHoQZQ3aBA_9ZnmCiPr';
+const USER_DOMAIN = 'ledger.local';
+const IDLE_MINUTES = 10;
+
+// Session is kept in memory only: closing or refreshing the page always asks for the password again.
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } });
+
+const $ = id => document.getElementById(id);
+const eur = n => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
+const num = v => Math.round((parseFloat(v) || 0) * 100) / 100;
+const KINDS = { income: 'Income', must: 'Must-pays', saving: 'Savings', pocket: 'Pockets' };
+
+let items = [], entries = [];
+let month = new Date(); month.setDate(1);
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+function show(view) { for (const v of ['login', 'pwd', 'app']) $(v).classList.toggle('hidden', v !== view); }
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+}
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+/* ---------- auth ---------- */
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('loginErr').textContent = ''; $('loginBtn').disabled = true;
+  const username = $('u').value.trim().toLowerCase();
+  const { data, error } = await sb.auth.signInWithPassword({ email: username + '@' + USER_DOMAIN, password: $('p').value });
+  $('loginBtn').disabled = false; $('p').value = '';
+  if (error) { $('loginErr').textContent = 'Wrong username or password.'; return; }
+  if (data.user?.user_metadata?.must_change_password) { show('pwd'); return; }
+  enterApp();
+});
+
+$('pwdForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const a = $('p1').value, b = $('p2').value;
+  if (a !== b) { $('pwdErr').textContent = 'The passwords do not match.'; return; }
+  const { error } = await sb.auth.updateUser({ password: a, data: { must_change_password: false } });
+  $('p1').value = $('p2').value = '';
+  if (error) { $('pwdErr').textContent = error.message; return; }
+  toast('Password saved'); enterApp();
+});
+$('changePwd').onclick = () => { $('pwdErr').textContent = ''; show('pwd'); };
+
+async function lock() { await sb.auth.signOut().catch(() => {}); items = []; entries = []; show('login'); $('u').focus(); }
+$('logout').onclick = lock;
+
+let idleTimer;
+function resetIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!$('app').classList.contains('hidden')) { lock(); $('loginErr').textContent = 'Locked after ' + IDLE_MINUTES + ' minutes of inactivity.'; } }, IDLE_MINUTES * 60000); }
+['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, resetIdle, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (document.hidden) document._hiddenAt = Date.now(); else if (document._hiddenAt && Date.now() - document._hiddenAt > IDLE_MINUTES * 60000) lock(); });
+
+async function enterApp() { show('app'); resetIdle(); await loadItems(); await loadEntries(); }
+
+/* ---------- data ---------- */
+async function loadItems() {
+  const { data, error } = await sb.from('items').select('*').order('sort').order('created_at');
+  if (error) return toast('Could not load: ' + error.message);
+  items = data; renderAll();
+}
+async function loadEntries() {
+  const from = ymd(month), to = ymd(new Date(month.getFullYear(), month.getMonth() + 1, 0));
+  const { data, error } = await sb.from('entries').select('*').gte('spent_on', from).lte('spent_on', to).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
+  if (error) return toast('Could not load: ' + error.message);
+  entries = data; renderAll();
+}
+async function saveItem(it, patch) {
+  Object.assign(it, patch);
+  const { error } = await sb.from('items').update(patch).eq('id', it.id);
+  if (error) toast('Not saved: ' + error.message); else { toast('Saved'); renderSummary(); }
+}
+async function addItem(kind) {
+  const name = prompt('Name for the new ' + KINDS[kind].toLowerCase().replace(/s$/, '') + ':'); if (!name) return;
+  const row = { kind, name: name.trim(), amount: 0, placeholder: true, sort: 100 };
+  if (kind === 'income') row.source = confirm('Is this your salary? (OK = salary, Cancel = side gig)') ? 'salary' : 'gig';
+  const { error } = await sb.from('items').insert(row);
+  if (error) return toast(error.message);
+  loadItems();
+}
+async function delItem(it) {
+  if (!confirm('Delete "' + it.name + '" and everything logged on it?')) return;
+  const { error } = await sb.from('items').delete().eq('id', it.id);
+  if (error) return toast(error.message);
+  items = items.filter(x => x.id !== it.id); entries = entries.filter(x => x.item_id !== it.id); renderAll();
+}
+document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addItem(b.dataset.add));
+
+/* ---------- maths ---------- */
+const logged = id => entries.filter(e => e.item_id === id).reduce((s, e) => s + num(e.amount), 0);
+const hasLog = id => entries.some(e => e.item_id === id);
+function incomeValue(it) { return hasLog(it.id) ? logged(it.id) : num(it.amount); }
+function totals() {
+  const by = k => items.filter(i => i.kind === k);
+  const salaryInc = by('income').filter(i => i.source === 'salary');
+  const gigInc = by('income').filter(i => i.source !== 'salary');
+  const salaryIn = salaryInc.reduce((s, i) => s + incomeValue(i), 0);
+  const gigsIn = gigInc.reduce((s, i) => s + incomeValue(i), 0);
+  const musts = by('must').reduce((s, i) => s + num(i.amount), 0);
+  const extras = by('must').reduce((s, i) => s + logged(i.id), 0);
+  const savings = by('saving').reduce((s, i) => s + num(i.amount), 0);
+  const pocketsPlan = by('pocket').reduce((s, i) => s + num(i.amount), 0);
+  const pocketsSpent = by('pocket').reduce((s, i) => s + logged(i.id), 0);
+  const missing = items.filter(i => i.placeholder).length;
+  return { salaryIn, gigsIn, musts, extras, savings, pocketsPlan, pocketsSpent, missing, salaryActual: salaryInc.some(i => hasLog(i.id)), gigsActual: gigInc.some(i => hasLog(i.id)) };
+}
+
+/* ---------- render ---------- */
+function renderAll() {
+  $('monthLabel').textContent = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  for (const k of Object.keys(KINDS)) renderList(k);
+  renderSummary(); renderLog();
+}
+
+function badge(left, planned) {
+  if (left < 0) return el('span', { class: 'status bad' }, 'Short by ' + eur(-left));
+  if (planned > 0 && left < planned * 0.05) return el('span', { class: 'status warn' }, 'Covered, but tight');
+  return el('span', { class: 'status ok' }, 'Covered');
+}
+function renderSummary() {
+  const t = totals();
+  const sOut = t.musts + t.extras + t.savings, sLeft = t.salaryIn - sOut;
+  $('sumSalary').replaceChildren(
+    el('h3', {}, 'Salary'),
+    el('div', { class: 'muted small' }, 'Pays must-pays + savings'),
+    el('div', { class: 'big' }, eur(sLeft)),
+    el('div', { class: 'muted small' }, 'left after obligations'),
+    badge(sLeft, sOut),
+    el('div', { class: 'lines' },
+      el('div', {}, el('span', {}, 'Salary' + (t.salaryActual ? ' (received)' : ' (expected)')), el('b', {}, eur(t.salaryIn))),
+      el('div', {}, el('span', {}, 'Must-pays'), el('span', {}, '− ' + eur(t.musts))),
+      t.extras ? el('div', {}, el('span', {}, 'Extras this month'), el('span', {}, '− ' + eur(t.extras))) : null,
+      el('div', {}, el('span', {}, 'Savings'), el('span', {}, '− ' + eur(t.savings))))
+  );
+  const gLeft = t.gigsIn - t.pocketsSpent, gPlanLeft = t.gigsIn - t.pocketsPlan;
+  $('sumGigs').replaceChildren(
+    el('h3', {}, 'Side gigs'),
+    el('div', { class: 'muted small' }, 'Graphic design + teaching, pays the pockets'),
+    el('div', { class: 'big' }, eur(gLeft)),
+    el('div', { class: 'muted small' }, 'spending money left this month'),
+    badge(gPlanLeft, t.pocketsPlan),
+    el('div', { class: 'lines' },
+      el('div', {}, el('span', {}, 'Gig income' + (t.gigsActual ? ' (received)' : ' (expected)')), el('b', {}, eur(t.gigsIn))),
+      el('div', {}, el('span', {}, 'Pocket budgets'), el('span', {}, '− ' + eur(t.pocketsPlan))),
+      el('div', {}, el('span', {}, 'Spent from pockets'), el('span', {}, eur(t.pocketsSpent))),
+      t.missing ? el('div', {}, el('span', { class: 'status warn', style: 'margin:4px 0 0' }, t.missing + ' amounts still to fill in')) : null)
+  );
+}
+
+function renderList(kind) {
+  const list = $('list-' + kind);
+  list.replaceChildren(...items.filter(i => i.kind === kind).map(it => {
+    const name = el('input', { value: it.name, 'aria-label': 'Name' });
+    name.onchange = () => name.value.trim() && saveItem(it, { name: name.value.trim() });
+    const amt = el('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', value: it.placeholder ? '' : num(it.amount), placeholder: 'set', class: it.placeholder ? 'ph' : '', 'aria-label': 'Amount for ' + it.name });
+    amt.onchange = () => { amt.classList.remove('ph'); saveItem(it, { amount: num(amt.value), placeholder: amt.value === '' }); if (amt.value === '') amt.classList.add('ph'); renderList(kind); };
+    const meta = [];
+    if (kind === 'income') {
+      const sel = el('select', { style: 'width:auto;padding:2px 6px;font-size:12px' }, el('option', { value: 'salary' }, 'Salary'), el('option', { value: 'gig' }, 'Side gig'));
+      sel.value = it.source || 'gig'; sel.onchange = () => saveItem(it, { source: sel.value });
+      meta.push(sel);
+      if (hasLog(it.id)) meta.push(el('span', {}, 'Received this month: ' + eur(logged(it.id))));
+    }
+    if (kind === 'must' && hasLog(it.id)) meta.push(el('span', {}, '+ ' + eur(logged(it.id)) + ' extra this month'));
+    if (kind === 'pocket') {
+      const spent = logged(it.id), plan = num(it.amount), pct = plan ? Math.min(100, spent / plan * 100) : (spent ? 100 : 0);
+      const bar = el('div', { class: 'bar' + (spent > plan ? ' over' : '') }, el('i', { style: 'width:' + pct + '%' }));
+      meta.push(el('span', {}, eur(spent) + ' spent'), bar, el('span', { style: spent > plan ? 'color:var(--bad);font-weight:600' : '' }, spent > plan ? eur(spent - plan) + ' over' : eur(plan - spent) + ' left'));
+    }
+    if (it.note) meta.push(el('span', {}, it.note));
+    if (it.placeholder) meta.push(el('span', { class: 'tag ph' }, 'amount needed'));
+    return el('div', { class: 'item' },
+      el('div', { class: 'name' }, name),
+      el('div', { class: 'amt' }, amt),
+      el('div', { class: 'acts' }, el('button', { class: 'link', title: 'Delete', 'aria-label': 'Delete ' + it.name, onclick: () => delItem(it) }, '✕')),
+      meta.length ? el('div', { class: 'meta' }, meta) : null);
+  }));
+}
+
+function renderLog() {
+  const sel = $('logItem'), prev = sel.value;
+  const groups = { pocket: 'Spending', income: 'Money received', must: 'Extra on a must-pay', saving: 'Savings' };
+  sel.replaceChildren(...Object.entries(groups).map(([k, label]) => {
+    const g = el('optgroup', { label }); items.filter(i => i.kind === k).forEach(i => g.append(el('option', { value: i.id }, i.name))); return g;
+  }));
+  if (prev && items.some(i => i.id === prev)) sel.value = prev;
+  renderBreakdown();
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  $('logTable').replaceChildren(...(entries.length ? entries.map(e => el('tr', {},
+    el('td', { class: 'muted small' }, new Date(e.spent_on + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })),
+    el('td', {}, byId[e.item_id]?.name || '—', e.note ? el('span', { class: 'muted small' }, ' · ' + e.note) : null),
+    el('td', { class: 'r' }, (byId[e.item_id]?.kind === 'income' ? '+ ' : '− ') + eur(e.amount)),
+    el('td', { class: 'r' }, el('button', { class: 'link', 'aria-label': 'Delete entry', onclick: () => delEntry(e) }, '✕'))))
+    : [el('tr', {}, el('td', { class: 'muted small' }, 'Nothing logged this month yet.'))]));
+}
+
+function renderBreakdown() {
+  const mode = $('bdMode').value;
+  let rows = items.filter(i => i.kind === 'pocket').map(i => ({ name: i.name, v: logged(i.id), budget: num(i.amount) }));
+  if (mode === 'all') {
+    rows = rows.concat(items.filter(i => i.kind === 'must').map(i => ({ name: i.name, v: num(i.amount) + logged(i.id) })),
+      items.filter(i => i.kind === 'saving').map(i => ({ name: i.name + ' (saved)', v: num(i.amount) })));
+  }
+  rows = rows.filter(r => r.v > 0).sort((a, b) => b.v - a.v);
+  const total = rows.reduce((s, r) => s + r.v, 0), max = rows[0]?.v || 1;
+  if (!rows.length) { $('breakdown').replaceChildren(el('p', { class: 'muted small', style: 'margin:0' }, 'Nothing spent yet this month. Add an expense above and it shows up here.')); return; }
+  const top = rows[0];
+  $('breakdown').replaceChildren(
+    el('p', { style: 'margin:0 0 12px' }, 'Biggest this month: ', el('b', {}, top.name), ' at ' + eur(top.v) + ' (' + Math.round(top.v / total * 100) + '% of ' + eur(total) + ').'),
+    el('div', { class: 'bd' }, rows.flatMap(r => [
+      el('span', { class: 'nm', title: r.name }, r.name),
+      el('div', { class: 'track' }, el('i', { class: r.budget != null && r.budget > 0 && r.v > r.budget ? 'over' : '', style: 'width:' + (r.v / max * 100) + '%' })),
+      el('span', { class: 'v' }, eur(r.v), el('span', { class: 'muted small' }, ' ' + Math.round(r.v / total * 100) + '%'))])));
+}
+$('bdMode').onchange = renderBreakdown;
+async function delEntry(e) {
+  if (!confirm('Delete this entry?')) return;
+  const { error } = await sb.from('entries').delete().eq('id', e.id);
+  if (error) return toast(error.message);
+  entries = entries.filter(x => x.id !== e.id); renderAll();
+}
+
+$('logForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const row = { item_id: $('logItem').value, amount: num($('logAmt').value), spent_on: $('logDate').value, note: $('logNote').value.trim() || null };
+  const { error } = await sb.from('entries').insert(row);
+  if (error) return toast(error.message);
+  $('logAmt').value = ''; $('logNote').value = ''; toast('Added');
+  const d = new Date(row.spent_on + 'T00:00');
+  if (d.getMonth() !== month.getMonth() || d.getFullYear() !== month.getFullYear()) { month = new Date(d.getFullYear(), d.getMonth(), 1); }
+  loadEntries();
+});
+
+function setMonth(delta) { month = new Date(month.getFullYear(), month.getMonth() + delta, 1); const now = new Date(); $('logDate').value = (month.getMonth() === now.getMonth() && month.getFullYear() === now.getFullYear()) ? ymd(now) : ymd(month); loadEntries(); }
+$('prevM').onclick = () => setMonth(-1);
+$('nextM').onclick = () => setMonth(1);
+$('logDate').value = ymd(new Date());
+show('login'); $('u').focus();
+</script>
+</body>
+</html>
