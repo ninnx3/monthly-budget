@@ -443,6 +443,7 @@ function badge(left, planned) {
   if (planned > 0 && left < planned * 0.05) return el('span', { class: 'status warn' }, 'Covered, but tight');
   return el('span', { class: 'status ok' }, 'Covered');
 }
+const fill = (node, ...kids) => node.replaceChildren(...kids.filter(k => k != null));
 function renderSummary() {
   const t = totals();
   const sOut = t.musts + t.extras + t.savings, sLeft = t.salaryIn - sOut;
@@ -459,16 +460,18 @@ function renderSummary() {
       el('div', {}, el('span', {}, 'Savings'), el('span', {}, '− ' + eur(t.savings))))
   );
   const gLeft = t.gigsIn + t.repaid - t.pocketsSpent - t.lent, gPlanLeft = t.gigsIn - t.pocketsPlan;
-  $('sumGigs').replaceChildren(
+  fill($('sumGigs'),
     el('h3', {}, 'Side gigs'),
     el('div', { class: 'muted small' }, 'Graphic design + teaching, pays the pockets'),
-    el('div', { class: 'big' }, eur(gLeft)),
+    el('div', { class: 'big', style: gLeft < 0 ? 'color:var(--bad)' : '' }, eur(gLeft)),
     el('div', { class: 'muted small' }, 'spending money left this month'),
-    badge(gPlanLeft, t.pocketsPlan),
+    gLeft < 0 ? el('span', { class: 'status bad' }, 'Overspent by ' + eur(-gLeft)) : badge(gPlanLeft, t.pocketsPlan),
+    gLeft < 0 ? el('p', { class: 'small', style: 'margin:8px 0 0' }, 'You\'ve spent ' + eur(-gLeft) + ' more than your side gigs brought in this month, so that money came out of your salary or savings.') : null,
+    gLeft >= 0 && t.pocketsPlan === 0 ? el('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Tip: set a monthly budget on each pocket so you get a warning before you overspend.') : null,
     el('div', { class: 'lines' },
       el('div', {}, el('span', {}, 'Gig income' + (t.gigsActual ? ' (received)' : ' (expected)')), el('b', {}, eur(t.gigsIn))),
       el('div', {}, el('span', {}, 'Pocket budgets'), el('span', {}, '− ' + eur(t.pocketsPlan))),
-      el('div', {}, el('span', {}, 'Spent from pockets'), el('span', {}, eur(t.pocketsSpent))),
+      el('div', {}, el('span', {}, 'Spent from pockets'), el('span', {}, '− ' + eur(t.pocketsSpent))),
       t.lent ? el('div', {}, el('span', {}, 'Lent out this month'), el('span', {}, '− ' + eur(t.lent))) : null,
       t.repaid ? el('div', {}, el('span', {}, 'Paid back to you'), el('span', {}, '+ ' + eur(t.repaid))) : null,
       t.missing ? el('div', {}, el('span', { class: 'status warn', style: 'margin:4px 0 0' }, t.missing + ' amounts still to fill in')) : null)
