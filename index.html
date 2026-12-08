@@ -58,6 +58,7 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .menu .who div{font-size:13px;color:var(--muted)}.menu .who b{display:block;font-size:15px;color:var(--ink);word-break:break-all}
 .menu button{display:block;width:100%;text-align:left;background:none;color:var(--ink);font-weight:500;padding:10px}
 .menu button:hover{background:var(--bg)}
+.projSplit{display:flex;flex-direction:column;gap:2px;font-size:14px;font-variant-numeric:tabular-nums}.projSplit i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
 td.amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}td.amt.in{color:var(--accent)}td.amt.out{color:var(--bad)}
 .menu .theme{padding:6px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}.menu .theme>div:first-child{font-size:13px;color:var(--muted);margin-bottom:6px}
 .menu .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);border-radius:10px;padding:3px}
@@ -410,7 +411,7 @@ td.r{text-align:right;white-space:nowrap}
           <span class="muted small">Based on what you save each month today</span>
         </div>
         <div class="hero" id="projHero"></div>
-        <div class="legend"><span><i style="background:var(--c1)"></i>What you put in</span><span><i style="background:var(--c2)"></i>Interest &amp; growth</span></div>
+        <div class="legend"><span><i style="background:var(--c3)"></i>Already saved</span><span><i style="background:var(--c1)"></i>New contributions</span><span><i style="background:var(--c2)"></i>Interest &amp; growth</span></div>
         <div class="fig" id="projFig"><svg aria-label="Savings forecast"></svg><div class="tip hidden"></div></div>
         <table id="projAccts" style="margin-top:12px"></table>
         <p class="muted small" style="margin:8px 0 0">Returns are your own estimate, not a promise: investments like MyInvestor go up and down. Tax: accounts that pay interest monthly (like Trade Republic) withhold 19% each month; index funds are only taxed when you sell, so leave their tax at 0 here. Update "Balance now" every so often to keep the forecast honest.</p>
@@ -1122,10 +1123,11 @@ function renderProj() {
   drawProj();
 }
 function drawProj() {
-  const months = span * 12, pts = projSeries(months), end = pts[pts.length - 1], growth = end.tot - end.put;
+  const months = span * 12, pts = projSeries(months), end = pts[pts.length - 1], growth = end.tot - end.put, start = pts[0].put, added = end.put - start, monthly = items.filter(i => i.kind === 'saving').reduce((a, i) => a + num(i.amount), 0);
   $('projHero').replaceChildren(el('div', { class: 'muted small' }, 'In ' + span + (span === 1 ? ' year' : ' years') + ' you could have'),
     el('div', { class: 'big', style: 'font-size:clamp(28px,7vw,40px)' }, eur(end.tot)),
-    el('div', { class: 'small' }, eur(end.put) + ' you put in', growth > 0.5 ? [' + ', el('mark', {}, eur(growth) + ' growth'), end.tax > 0.5 ? el('span', { class: 'muted' }, ' (' + eur(end.gross) + ' interest − ' + eur(end.tax) + ' tax)') : null] : ' (add a % per year below to see growth)'),
+    el('div', { class: 'projSplit' }, el('span', {}, el('i', { style: 'background:var(--c3)' }), el('b', {}, eur(start)), ' you have now'), el('span', {}, '+ ', el('i', { style: 'background:var(--c1)' }), el('b', {}, eur(added)), ' you\'ll add (' + eur(monthly) + ' × ' + months + ' months)'),
+      el('span', {}, '+ ', el('i', { style: 'background:var(--c2)' }), el('b', {}, eur(growth)), ' interest & growth', end.tax > 0.5 ? el('span', { class: 'muted' }, ' (' + eur(end.gross) + ' interest − ' + eur(end.tax) + ' tax)') : growth > 0.5 ? null : el('span', { class: 'muted' }, ' (add a % per year below to see growth)'))),
     (() => { const first = items.filter(i => i.kind === 'saving' && num(i.rate) > 0).map(i => { const g = num(i.balance) * num(i.rate) / 100 / 12, tx = g * num(i.tax_pct) / 100;
       return g > 0.005 ? i.name + ': ' + (tx > 0.005 ? eur(g) + ' interest − ' + eur(tx) + ' tax = ' + eur(g - tx) : eur(g) + ' growth') + ' this month' : null; }).filter(Boolean);
       return first.length ? el('div', { class: 'muted small', style: 'margin-top:4px' }, first.join(' · ')) : null; })());
@@ -1139,7 +1141,9 @@ function drawProj() {
   for (let yr = 0; yr <= span + 1e-9; yr += yrStep) { const t = sv('text', { x: x(yr * 12), y: H - 6, 'text-anchor': yr === 0 ? 'start' : yr === span ? 'end' : 'middle' });
     t.textContent = yr === 0 ? 'Now' : (Number.isInteger(yr) ? yr + 'y' : Math.round(yr * 12) + 'm'); s.append(t); }
   const line = k => pts.map(p => x(p.t).toFixed(1) + ',' + y(p[k]).toFixed(1)).join(' ');
-  s.append(sv('polygon', { points: x(0) + ',' + y(0) + ' ' + line('put') + ' ' + x(months) + ',' + y(0), fill: 'var(--c1)', 'fill-opacity': .85 }));
+  s.append(sv('polygon', { points: x(0) + ',' + y(0) + ' ' + x(0) + ',' + y(start) + ' ' + x(months) + ',' + y(start) + ' ' + x(months) + ',' + y(0), fill: 'var(--c3)', 'fill-opacity': .85 }));
+  s.append(sv('polygon', { points: x(0) + ',' + y(start) + ' ' + line('put') + ' ' + x(months) + ',' + y(start), fill: 'var(--c1)', 'fill-opacity': .85 }));
+  s.append(sv('line', { x1: x(0), x2: x(months), y1: y(start), y2: y(start), stroke: 'var(--card)', 'stroke-width': 2 }));
   s.append(sv('polygon', { points: line('tot') + ' ' + pts.slice().reverse().map(p => x(p.t).toFixed(1) + ',' + y(p.put).toFixed(1)).join(' '), fill: 'var(--c2)', 'fill-opacity': .9 }));
   s.append(sv('polyline', { points: line('tot'), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2 }));
   const cross = sv('line', { y1: T, y2: H - B, stroke: 'var(--ink)', 'stroke-dasharray': '3 3', visibility: 'hidden' }), dot = sv('circle', { r: 5, fill: 'var(--ink)', stroke: 'var(--card)', 'stroke-width': 2, visibility: 'hidden' });
@@ -1150,7 +1154,7 @@ function drawProj() {
     cross.setAttribute('x1', x(t)); cross.setAttribute('x2', x(t)); dot.setAttribute('cx', x(t)); dot.setAttribute('cy', y(p.tot));
     cross.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
     const when = new Date(new Date().getFullYear(), new Date().getMonth() + t, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-    tip.replaceChildren(el('b', {}, when), el('div', {}, el('span', {}, 'Total'), el('b', {}, eur(p.tot))), el('div', {}, el('span', {}, 'Put in'), el('span', {}, eur(p.put))), el('div', {}, el('span', {}, 'Growth (after tax)'), el('span', {}, eur(p.tot - p.put))), p.tax > 0.005 ? el('div', { class: 'muted' }, el('span', {}, 'Tax paid'), el('span', {}, eur(p.tax))) : null);
+    tip.replaceChildren(el('b', {}, when), el('div', {}, el('span', {}, 'Total'), el('b', {}, eur(p.tot))), el('div', {}, el('span', {}, 'Already saved'), el('span', {}, eur(start))), el('div', {}, el('span', {}, 'New contributions'), el('span', {}, eur(p.put - start))), el('div', {}, el('span', {}, 'Growth (after tax)'), el('span', {}, eur(p.tot - p.put))), p.tax > 0.005 ? el('div', { class: 'muted' }, el('span', {}, 'Tax paid'), el('span', {}, eur(p.tax))) : null);
     placeTip(fig, tip, x(t), y(p.tot)); };
   hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
   hit.addEventListener('pointerleave', () => { tip.classList.add('hidden'); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
