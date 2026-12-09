@@ -25,5 +25,5 @@ jobs:
             date +%s > .keepalive
             git config user.name "keepalive-bot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .keepalive && git commit -m "Keepalive heartbeat" && git push
+            git add .keepalive && git commit -m "Keepalive heartbeat [skip netlify]" && git push
           fi
