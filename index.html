@@ -61,6 +61,14 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr au
 .menu .who div{font-size:13px;color:var(--muted)}.menu .who b{display:block;font-size:15px;color:var(--ink);word-break:break-all}
 .menu button{display:block;width:100%;text-align:left;background:none;color:var(--ink);font-weight:500;padding:10px}
 .menu button:hover{background:var(--bg)}
+.streak{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:16px 20px}
+.streak .sk{display:flex;align-items:center;gap:12px;flex:1 1 220px}.streak .fire{font-size:30px;line-height:1}
+.streak .n{font-size:clamp(19px,4.5vw,26px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}.streak .best{font-size:13px;color:var(--muted)}
+.streak .days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;flex:1 1 280px;min-width:0}
+.streak .days i{display:block;aspect-ratio:1;max-height:22px;border-radius:5px;background:var(--line);position:relative}
+.streak .days i.ok{background:var(--brand)}.streak .days i.no{background:var(--c2)}
+.streak .days i.today{outline:2px dashed var(--muted);outline-offset:1px;background:transparent}.streak .days i.today.no{background:var(--c2)}
+.streak .lg{font-size:12px;color:var(--muted);flex-basis:100%;display:flex;gap:14px;flex-wrap:wrap}.streak .lg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 @font-face{font-family:Poppins;font-weight:400;font-display:swap;src:url(fonts/poppins-400.woff2) format('woff2')}
 @font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(fonts/poppins-500.woff2) format('woff2')}
 .byline{font-family:Poppins,system-ui,sans-serif;font-size:13px;color:var(--muted);letter-spacing:.01em}.byline b{font-weight:500;color:var(--ink)}
@@ -325,6 +333,7 @@ td.r{text-align:right;white-space:nowrap}
       <div class="card sum" id="sumSalary"></div>
       <div class="card sum" id="sumGigs"></div>
     </div>
+    <div class="card streak" id="streak" aria-live="polite"></div>
 
 
     <div class="card section">
@@ -562,7 +571,34 @@ async function loadEntries() {
   const from = ymd(month), to = ymd(new Date(month.getFullYear(), month.getMonth() + 1, 0));
   const { data, error } = await sb.from('entries').select('*').gte('spent_on', from).lte('spent_on', to).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) return toast('Could not load: ' + error.message);
-  entries = data; renderAll(); loadTrend();
+  entries = data; renderAll(); loadTrend(); loadStreak();
+}
+/* ---------- no-spend streak: a day breaks it only if a pocket expense was logged ---------- */
+async function loadStreak() {
+  const box = $('streak'); if (!box) return;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const since = new Date(today); since.setDate(since.getDate() - 400);
+  const { data, error } = await sb.from('entries').select('spent_on,item_id').gte('spent_on', ymd(since)).lte('spent_on', ymd(today));
+  if (error) return;
+  const pockets = new Set(items.filter(i => i.kind === 'pocket').map(i => i.id));
+  const spent = new Set(data.filter(e => pockets.has(e.item_id)).map(e => e.spent_on));
+  const first = data.reduce((m, e) => !m || e.spent_on < m ? e.spent_on : m, null);
+  if (!first) { box.replaceChildren(el('div', { class: 'sk' }, el('span', { class: 'fire' }, '🔥'), el('div', {}, el('div', { style: 'font-weight:700' }, 'No-spend streak'), el('div', { class: 'best' }, 'Log your first expense and your streak starts counting.')))); return; }
+  const start = new Date(first + 'T00:00'), day = d => { const x = new Date(today); x.setDate(x.getDate() - d); return x; };
+  const todaySpent = spent.has(ymd(today));
+  let cur = 0; for (let d = 1; day(d) >= start && !spent.has(ymd(day(d))); d++) cur++;
+  if (todaySpent) cur = 0;
+  let best = 0, run = 0; for (let x = new Date(start); x < today; x.setDate(x.getDate() + 1)) { if (spent.has(ymd(x))) run = 0; else best = Math.max(best, ++run); }
+  const cells = Array.from({ length: 14 }, (_, k) => { const d = day(13 - k), key = ymd(d), isToday = k === 13, before = d < start;
+    const cls = (before ? '' : spent.has(key) ? 'no' : isToday ? '' : 'ok') + (isToday ? ' today' : '');
+    const lab = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + (before ? 'before you started' : spent.has(key) ? 'spent from pockets' : isToday ? 'in progress' : 'no pocket spending');
+    return el('i', { class: cls, title: lab, 'aria-label': lab }); });
+  const msg = todaySpent ? 'You spent from a pocket today. A fresh streak starts tomorrow.' : cur ? 'Keep it going: today counts once it ends without pocket spending.' : 'Get through today without pocket spending to start a streak.';
+  box.replaceChildren(
+    el('div', { class: 'sk' }, el('span', { class: 'fire', 'aria-hidden': 'true' }, cur ? '🔥' : '🌱'),
+      el('div', {}, el('div', { class: 'n' }, cur + (cur === 1 ? ' day' : ' days') + ' without spending'), el('div', { class: 'best' }, '🏆 Best: ' + best + (best === 1 ? ' day' : ' days') + ' · ' + msg))),
+    el('div', { class: 'days', role: 'img', 'aria-label': 'Last 14 days' }, ...cells),
+    el('div', { class: 'lg' }, el('span', {}, el('b', { style: 'background:var(--brand)' }), 'No pocket spending'), el('span', {}, el('b', { style: 'background:var(--c2)' }), 'Spent from a pocket'), el('span', {}, el('b', { style: 'outline:2px dashed var(--muted);background:transparent' }), 'Today')));
 }
 async function saveItem(it, patch) {
   Object.assign(it, patch);
