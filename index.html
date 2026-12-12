@@ -676,7 +676,7 @@ function renderSummary() {
       t.extras ? el('div', {}, el('span', {}, 'Extras this month'), el('span', {}, '− ' + eur(t.extras))) : null,
       el('div', {}, el('span', {}, 'Savings'), el('span', {}, '− ' + eur(t.savings))))
   );
-  const gLeft = t.gigsIn + t.repaid - t.pocketsSpent - t.lent, gPlanLeft = t.gigsIn - t.pocketsPlan;
+  const gLeft = t.gigsIn - t.pocketsSpent, gPlanLeft = t.gigsIn - t.pocketsPlan;
   fill($('sumGigs'),
     el('h3', {}, 'Side gigs'),
     el('div', { class: 'muted small' }, 'Side income, pays the pockets'),
@@ -690,9 +690,8 @@ function renderSummary() {
 
 
       el('div', {}, el('span', {}, 'Spent from pockets'), el('span', {}, '− ' + eur(t.pocketsSpent))),
-      t.lent ? el('div', {}, el('span', {}, 'Lent out this month'), el('span', {}, '− ' + eur(t.lent))) : null,
-      t.repaid ? el('div', {}, el('span', {}, 'Paid back to you'), el('span', {}, '+ ' + eur(t.repaid))) : null,
       t.pocketsPlan ? el('div', { class: 'muted small', style: 'border-top:1px dashed var(--line);margin-top:4px;padding-top:6px' }, el('span', {}, 'Pocket budgets planned (not deducted)'), el('span', {}, eur(t.pocketsPlan))) : null,
+      t.lent || t.repaid ? el('div', { class: 'muted small' }, el('span', {}, 'Loans (not counted)'), el('span', { style: 'white-space:nowrap' }, [t.lent ? '−' + eur(t.lent) + ' lent' : '', t.repaid ? '+' + eur(t.repaid) + ' back' : ''].filter(Boolean).join(' · '))) : null,
       t.missing ? el('div', {}, el('span', { class: 'status warn', style: 'margin:4px 0 0' }, t.missing + ' amounts still to fill in')) : null)
   );
 }
@@ -734,7 +733,7 @@ function renderList(kind) {
 
 function renderLog() {
   const sel = $('logItem'), prev = sel.value;
-  const groups = [['Spending', ['tracked', 'pocket', 'lend']], ['Money received', ['income', 'repay']], ['Must-pays', ['must']], ['Savings', ['saving']]];
+  const groups = [['Spending', ['tracked', 'pocket']], ['Money received', ['income']], ['Loans (kept separate)', ['lend', 'repay']], ['Must-pays', ['must']], ['Savings', ['saving']]];
   sel.replaceChildren(...groups.map(([label, kinds]) => {
     const g = el('optgroup', { label }); kinds.forEach(k => items.filter(i => k === 'tracked' ? i.kind === 'must' && i.tracks_budget : k === 'must' ? i.kind === 'must' && !i.tracks_budget : i.kind === k).forEach(i => g.append(el('option', { value: i.id }, i.name)))); return g;
   }));
@@ -756,8 +755,7 @@ function renderBreakdown() {
   let rows = items.filter(i => i.kind === 'pocket' || (i.kind === 'must' && (i.tracks_budget || hasLog(i.id)))).map(i => ({ name: i.name, v: logged(i.id), budget: num(i.amount) }));
   if (mode === 'all') {
     rows = rows.filter(r => !items.some(i => i.kind === 'must' && i.name === r.name)).concat(items.filter(i => i.kind === 'must').map(i => ({ name: i.name, v: num(i.amount) + mustExtra(i) })),
-      items.filter(i => i.kind === 'saving').map(i => ({ name: i.name + ' (saved)', v: num(i.amount) })),
-      items.filter(i => i.kind === 'lend').map(i => ({ name: 'Lent out', v: logged(i.id) })));
+      items.filter(i => i.kind === 'saving').map(i => ({ name: i.name + ' (saved)', v: num(i.amount) })));
   }
   rows = rows.filter(r => r.v > 0).sort((a, b) => b.v - a.v);
   const total = rows.reduce((s, r) => s + r.v, 0), max = rows[0]?.v || 1;
@@ -1040,8 +1038,8 @@ $('tabRing').onclick = () => setTab('ring'); $('tabSq').onclick = () => setTab('
 function monthParts() {
   const t = totals();
   const must = items.filter(i => i.kind === 'must').reduce((s, i) => s + Math.max(num(i.amount), logged(i.id)), 0);
-  const inc = t.salaryIn + t.gigsIn + t.repaid, spend = t.pocketsSpent + t.lent, out = t.savings + must + spend, left = inc - out;
-  const parts = [['Savings', t.savings, 'var(--c3)'], ['Must-pays', must, 'var(--c1)'], ['Spending & loans', spend, 'var(--c2)']];
+  const inc = t.salaryIn + t.gigsIn, spend = t.pocketsSpent, out = t.savings + must + spend, left = inc - out;
+  const parts = [['Savings', t.savings, 'var(--c3)'], ['Must-pays', must, 'var(--c1)'], ['Spending', spend, 'var(--c2)']];
   if (left > 0.004) parts.push(['Left over', left, 'var(--oj)']);
   return { parts: parts.filter(p => p[1] > 0.004), inc, out, left, base: Math.max(inc, out) };
 }
@@ -1107,9 +1105,8 @@ async function loadTrend() {
     for (const i of items) {
       if (i.kind === 'must') must += Math.max(num(i.amount), sumFor(i.id));
       else if (i.kind === 'saving') save += num(i.amount);
-      else if (i.kind === 'pocket' || i.kind === 'lend') spend += sumFor(i.id);
+      else if (i.kind === 'pocket') spend += sumFor(i.id);
       else if (i.kind === 'income') inc += i.source !== 'salary' ? sumFor(i.id) : !es.some(e => e.item_id === i.id) ? num(i.amount) : k > 0 || monthIsPast() ? sumFor(i.id) : Math.max(num(i.amount), sumFor(i.id));
-      else if (i.kind === 'repay') inc += sumFor(i.id);
     }
     trendData.push({ label: d.toLocaleDateString('en-GB', { month: 'short' }), full: d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), must, spend, save, inc });
   }
@@ -1237,7 +1234,7 @@ function renderInsights() {
   const isCur = now.getFullYear() === month.getFullYear() && now.getMonth() === month.getMonth(), past = monthIsPast();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(), day = isCur ? now.getDate() : days;
   const pockets = items.filter(i => i.kind === 'pocket'), pIds = new Set(pockets.map(i => i.id)), sp = entries.filter(e => pIds.has(e.item_id));
-  const spend = t.pocketsSpent + t.lent, gigs = t.gigsIn + t.repaid;
+  const spend = t.pocketsSpent, gigs = t.gigsIn;
   const mName = month.toLocaleDateString('en-GB', { month: 'long' });
 
   // 1. status banner
